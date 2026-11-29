@@ -41,3 +41,8 @@ commits. Python-PR мержит только владелец после рев�
 ## Статус
 
 Этап 0 (фундамент): скелет монорепо, CI, ADR-0001. План — [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Лицензия
+
+MIT — см. [LICENSE](LICENSE).
+
