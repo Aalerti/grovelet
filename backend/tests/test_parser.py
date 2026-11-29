@@ -1,0 +1,100 @@
+from datetime import UTC, datetime, timedelta
+
+from grovelet.capture.parser import Capture, parse_phrase
+
+# 2026-11-29 is a Sunday.
+NOW = datetime(2026, 11, 29, 10, 0, tzinfo=UTC)
+
+
+def test_tomorrow_with_time() -> None:
+    result = parse_phrase("завтра в 15 стоматолог", NOW)
+
+    assert result == Capture(
+        "event", "стоматолог", datetime(2026, 11, 30, 15, 0, tzinfo=UTC), False
+    )
+
+
+def test_tomorrow_with_minutes() -> None:
+    result = parse_phrase("завтра в 15:30 стоматолог", NOW)
+
+    assert result.starts_at == datetime(2026, 11, 30, 15, 30, tzinfo=UTC)
+    assert not result.needs_confirmation
+
+
+def test_mixed_language() -> None:
+    result = parse_phrase("завтра в 15 dentist", NOW)
+
+    assert result.kind == "event"
+    assert result.title == "dentist"
+
+
+def test_weekday_ru() -> None:
+    result = parse_phrase("в пятницу в 15 встреча", NOW)
+
+    assert result.starts_at == datetime(2026, 12, 4, 15, 0, tzinfo=UTC)
+    assert result.title == "встреча"
+
+
+def test_next_weekday_en_defaults_to_nine_and_asks() -> None:
+    result = parse_phrase("next mon standup", NOW)
+
+    assert result.starts_at == datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
+    assert result.needs_confirmation
+    assert result.title == "standup"
+
+
+def test_relative_hours_ru() -> None:
+    result = parse_phrase("через 2 часа звонок", NOW)
+
+    assert result.starts_at == NOW + timedelta(hours=2)
+    assert result.title == "звонок"
+
+
+def test_relative_minutes_en() -> None:
+    result = parse_phrase("in 30 minutes call", NOW)
+
+    assert result.starts_at == NOW + timedelta(minutes=30)
+
+
+def test_pm_time() -> None:
+    result = parse_phrase("at 3pm meeting", NOW)
+
+    assert result.starts_at == datetime(2026, 11, 29, 15, 0, tzinfo=UTC)
+    assert not result.needs_confirmation
+
+
+def test_passed_time_today_asks_confirmation() -> None:
+    result = parse_phrase("в 9 звонок", NOW)
+
+    assert result.needs_confirmation
+    assert result.reason == "time already passed today"
+
+
+def test_note_prefix_ru() -> None:
+    result = parse_phrase("запомни: идея про рощу", NOW)
+
+    assert result == Capture("note", "идея про рощу", None, False)
+
+
+def test_note_prefix_en() -> None:
+    result = parse_phrase("remember: buy milk", NOW)
+
+    assert result.kind == "note"
+    assert result.title == "buy milk"
+
+
+def test_no_date_or_time_is_unknown() -> None:
+    result = parse_phrase("просто мысль", NOW)
+
+    assert result.kind == "unknown"
+    assert result.needs_confirmation
+
+
+def test_empty_phrase() -> None:
+    assert parse_phrase("   ", NOW).kind == "unknown"
+
+
+def test_invalid_hour_is_not_parsed() -> None:
+    result = parse_phrase("в 25 встреча", NOW)
+
+    assert result.kind == "unknown"
