@@ -1,0 +1,48 @@
+# Grovelet
+
+**Маленькая роща знаний и времени.** Единое приложение: древовидная база знаний
+в markdown (как Obsidian, но без плагинных джунглей) + календарь с cron-push
+уведомлениями, быстрые фразы → события и заметки, Telegram-бот с проактивными
+сценариями, лёгкий ИИ для саммари дня.
+
+## Архитектура (ADR-0001)
+
+Центральный Python-backend на VPS — единственный источник истины
+(markdown-vault на диске сервера + SQLite-индекс). Flutter-клиенты
+(Windows/Linux/macOS/Android) — полный offline-first: локальный SQLite-кэш +
+персистентная очередь операций. Зеркало папки на desktop и обязательный
+three-way merge (diff3) — отдельные этапы плана.
+
+## Структура
+
+```
+backend/   Python: API, sync, планировщик, Telegram-бот, ИИ (ревью владельца)
+app/       Flutter-клиенты (генерируется ассистентом, ревью — CI)
+docs/      QUESTIONS.md (решения), ROADMAP.md (этапы 0–9), adr/
+```
+
+## Разработка
+
+```bash
+cd backend
+uv sync            # зависимости + dev-инструменты
+uv run pytest      # тесты
+uv run ruff check . && uv run ruff format --check .
+uv run mypy src tests
+uv run uvicorn grovelet.main:app --reload   # локальный запуск API
+```
+
+## Процесс
+
+Монорепо, trunk-based: `main` + короткоживущие feature-ветки, conventional
+commits. Python-PR мержит только владелец после ревью; Flutter-PR — ассистент
+после зелёного CI. Секреты и личные данные никогда не попадают в репозиторий.
+
+## Статус
+
+Этап 0 (фундамент): скелет монорепо, CI, ADR-0001. План — [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Лицензия
+
+MIT — см. [LICENSE](LICENSE).
+
