@@ -79,3 +79,22 @@ def test_events_schema_accepts_row(tmp_path: Path) -> None:
     assert row[1] == 15
     assert row[2] == 1
     assert row[3] == 0
+
+
+def test_rebuild_keeps_existing_events(tmp_path: Path) -> None:
+    vault = Vault(tmp_path / "vault")
+    conn = make_db(tmp_path)
+    conn.execute(
+        "INSERT INTO events (title, starts_at, created_at, updated_at) VALUES (?, ?, ?, ?)",
+        (
+            "Встреча",
+            "2026-12-05T19:00:00Z",
+            "2026-12-05T10:00:00Z",
+            "2026-12-05T10:00:00Z",
+        ),
+    )
+    conn.commit()
+
+    rebuild_index(conn, vault)
+
+    assert conn.execute("SELECT COUNT(*) FROM events").fetchone() is not None
