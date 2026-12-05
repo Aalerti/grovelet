@@ -27,15 +27,19 @@ def test_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_env_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / ".env").write_text("GROVELET_HOME_TIMEZONE=Asia/Tokyo\n", encoding="utf-8")
+    (tmp_path / ".env").write_text(
+        "GROVELET_HOME_TIMEZONE=Asia/Tokyo\n", encoding="utf-8"
+    )
     monkeypatch.chdir(tmp_path)
 
     assert load_settings().home_timezone == "Asia/Tokyo"
 
 
 def test_env_overrides_dotenv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / ".env").write_text("GROVELET_HOME_TIMEZONE=Asia/Tokyo\n", encoding="utf-8")
+    (tmp_path / ".env").write_text(
+        "GROVELET_HOME_TIMEZONE=Asia/Tokyo\n", encoding="utf-8"
+    )
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("GROVELET_HOME_TIMEZONE", "Asia/Tokyo")
+    monkeypatch.setenv("GROVELET_HOME_TIMEZONE", "UTC")
 
-    assert load_settings().home_timezone == "Asia/Tokyo"
+    assert load_settings().home_timezone == "UTC"
