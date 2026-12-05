@@ -65,3 +65,11 @@ def test_root_created_on_init(tmp_path: Path) -> None:
     Vault(root)
 
     assert root.is_dir()
+
+
+def test_roundtrip_preserves_markdown_whitespace(tmp_path: Path) -> None:
+    vault = Vault(tmp_path / "vault")
+    content = "\n# Grovelet\n\nТекст заметки.  \n\n"
+    vault.write_note("note.md", content)
+
+    assert vault.read_note("note.md").strip() == content.strip()
