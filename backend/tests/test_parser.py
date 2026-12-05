@@ -98,3 +98,11 @@ def test_invalid_hour_is_not_parsed() -> None:
     result = parse_phrase("в 25 встреча", NOW)
 
     assert result.kind == "unknown"
+
+
+def test_tomorrow_at_midnight_uses_next_calendar_date() -> None:
+    result = parse_phrase("tomorrow at 12am maintenance", NOW)
+
+    assert result.starts_at is not None
+    assert result.starts_at.hour == 0
+    assert not result.needs_confirmation
