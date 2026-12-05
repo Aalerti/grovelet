@@ -32,6 +32,20 @@ uv run mypy src tests
 uv run uvicorn grovelet.main:app --reload   # локальный запуск API
 ```
 
+### Локальный хук mypy
+
+Из корня репозитория один раз установи хук:
+
+```bash
+uv tool install pre-commit
+pre-commit install
+pre-commit run --all-files  # проверить вручную
+```
+
+При коммите изменений в исходниках или конфигурации backend хук запускает
+mypy в строгом режиме для всего `backend/src`. В CI проверяются и исходники,
+и тесты.
+
 ## Процесс
 
 Монорепо, trunk-based: `main` + короткоживущие feature-ветки, conventional
