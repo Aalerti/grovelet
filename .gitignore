@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and personal data — public repo, never commit these
+.env
+*.db
+*.sqlite*
+vault/
+data/
+
+# Flutter (app/, roadmap stage 4)
+app/.dart_tool/
+app/build/
+app/.flutter-plugins*
