@@ -1,0 +1,21 @@
+[Unit]
+Description=Grovelet backend
+After=network.target
+
+[Service]
+Type=simple
+User=grovelet
+Group=grovelet
+WorkingDirectory=/opt/grovelet/backend
+EnvironmentFile=/etc/grovelet/grovelet.env
+ExecStart=/opt/grovelet/backend/.venv/bin/uvicorn grovelet.main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+StateDirectory=grovelet
+
+[Install]
+WantedBy=multi-user.target
