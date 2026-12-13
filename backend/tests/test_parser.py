@@ -70,17 +70,20 @@ def test_passed_time_today_asks_confirmation() -> None:
     assert result.reason == "time already passed today"
 
 
-def test_note_prefix_ru() -> None:
-    result = parse_phrase("запомни: идея про рощу", NOW)
+def test_note_commands_without_date_or_time_do_not_create_captures() -> None:
+    for phrase in ("запомни: идея про рощу", "remember: buy milk"):
+        result = parse_phrase(phrase, NOW)
+        assert result.kind == "unknown"
+        assert result.starts_at is None
+        assert result.needs_confirmation
 
-    assert result == Capture("note", "идея про рощу", None, False)
 
+def test_note_prefix_with_date_and_time_does_not_override_event() -> None:
+    result = parse_phrase("запомни: завтра в 15 позвонить", NOW)
 
-def test_note_prefix_en() -> None:
-    result = parse_phrase("remember: buy milk", NOW)
-
-    assert result.kind == "note"
-    assert result.title == "buy milk"
+    assert result.kind == "event"
+    assert result.starts_at == datetime(2026, 11, 30, 15, 0, tzinfo=UTC)
+    assert not result.needs_confirmation
 
 
 def test_no_date_or_time_is_unknown() -> None:

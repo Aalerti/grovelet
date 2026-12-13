@@ -1,1 +1,1 @@
-"""Grovelet quick capture: phrases -> events and notes."""
+"""Grovelet quick capture: phrases -> calendar events."""
