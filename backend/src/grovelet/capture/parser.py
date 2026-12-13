@@ -56,7 +56,7 @@ _WEEKDAYS: dict[str, int] = {
 }
 _WEEKDAY_NAMES = "|".join(_WEEKDAYS)
 _WEEKDAY_RE = re.compile(
-    rf"\b(?:(next|следующий|следующую)\s+)?(?:в\s+|on\s+)?({_WEEKDAY_NAMES})\b",
+    rf"\b(?:(?:next|следующий|следующую)\s+)?(?:в\s+|on\s+)?({_WEEKDAY_NAMES})\b",
     re.IGNORECASE,
 )
 
@@ -86,7 +86,7 @@ _LETTER = r"[^\W\d_]"
 _WORD = rf"{_LETTER}+"
 _FUZZY_DAY_RE = re.compile(rf"\b(?:{_WORD}\s+{_WORD}\s+{_WORD}|{_WORD})\b")
 _FUZZY_WEEKDAY_RE = re.compile(
-    rf"\b(?:(next|следующий|следующую)\s+)?(?:в\s+|on\s+)?({_WORD})\b",
+    rf"\b(?:(?:next|следующий|следующую)\s+)?(?:в\s+|on\s+)?({_WORD})\b",
     re.IGNORECASE,
 )
 _FUZZY_RELATIVE_RE = re.compile(rf"\b(?:через|in)\s+(\d+)\s*({_WORD})\b", re.IGNORECASE)
@@ -140,7 +140,6 @@ def parse_phrase(text: str, now: datetime) -> Capture:
     spans: list[tuple[int, int]] = []
     day_offset: int | None = None
     weekday: int | None = None
-    next_week = False
     time_parts: tuple[int, int] | None = None
     delta: timedelta | None = None
 
@@ -153,8 +152,7 @@ def parse_phrase(text: str, now: datetime) -> Capture:
 
     match = _WEEKDAY_RE.search(cleaned)
     if match:
-        weekday = _WEEKDAYS[match.group(2).lower()]
-        next_week = match.group(1) is not None
+        weekday = _WEEKDAYS[match.group(1).lower()]
         spans.append(match.span())
 
     match = _RELATIVE_RE.search(cleaned)
@@ -194,9 +192,8 @@ def parse_phrase(text: str, now: datetime) -> Capture:
 
         if delta is None and day_offset is None:
             for match in _FUZZY_WEEKDAY_RE.finditer(cleaned):
-                weekday = _approximate_value(match.group(2), _FUZZY_WEEKDAYS)
+                weekday = _approximate_value(match.group(1), _FUZZY_WEEKDAYS)
                 if weekday is not None:
-                    next_week = match.group(1) is not None
                     spans.append(match.span())
                     approximate = True
                     break
@@ -225,8 +222,6 @@ def parse_phrase(text: str, now: datetime) -> Capture:
 
     if weekday is not None:
         ahead = (weekday - now.weekday()) % 7 or 7
-        if next_week:
-            ahead += 7
         base = now + timedelta(days=ahead)
     else:
         base = now + timedelta(days=day_offset or 0)

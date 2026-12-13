@@ -41,9 +41,23 @@ def test_next_weekday_en_defaults_to_nine_and_asks() -> None:
     result = parse_phrase("next mon standup", NOW)
 
     assert result.kind == "event"
-    assert result.starts_at == datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
+    assert result.starts_at == datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
     assert result.needs_confirmation
     assert result.title == "standup"
+
+
+def test_next_weekday_ru_uses_first_upcoming_occurrence() -> None:
+    result = parse_phrase("следующий понедельник в 15 встреча", NOW)
+
+    expected = datetime(2026, 11, 30, 15, 0, tzinfo=UTC)
+    assert result == Capture("event", "встреча", expected, False)
+
+
+def test_next_same_weekday_wraps_one_week() -> None:
+    result = parse_phrase("next sunday at 3pm meeting", NOW)
+
+    expected = datetime(2026, 12, 6, 15, 0, tzinfo=UTC)
+    assert result == Capture("event", "meeting", expected, False)
 
 
 def test_relative_hours_ru() -> None:
@@ -115,8 +129,7 @@ def test_tomorrow_at_midnight_uses_next_calendar_date() -> None:
     result = parse_phrase("tomorrow at 12am maintenance", NOW)
 
     assert result.kind == "event"
-    assert result.starts_at is not None
-    assert result.starts_at.hour == 0
+    assert result.starts_at == datetime(2026, 11, 30, 0, 0, tzinfo=UTC)
     assert not result.needs_confirmation
 
 
