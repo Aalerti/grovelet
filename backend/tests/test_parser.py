@@ -106,3 +106,45 @@ def test_tomorrow_at_midnight_uses_next_calendar_date() -> None:
     assert result.starts_at is not None
     assert result.starts_at.hour == 0
     assert not result.needs_confirmation
+
+
+def test_exact_weekdays_ru_short() -> None:
+    for days, form in enumerate(("пн", "вт", "ср", "чт", "пт", "сб", "вс"), 1):
+        result = parse_phrase(f"в {form} в 15 встреча", NOW)
+        assert result.starts_at == (NOW + timedelta(days=days)).replace(hour=15)
+        assert result.title == "встреча"
+        assert not result.needs_confirmation
+
+
+def test_additional_english_weekday_forms() -> None:
+    for form, days in (("tues", 2), ("thur", 4), ("thurs", 4)):
+        result = parse_phrase(f"on {form} at 3pm meeting", NOW)
+        assert result.starts_at == (NOW + timedelta(days=days)).replace(hour=15)
+        assert result.title == "meeting"
+
+
+def test_one_missing_or_replaced_letter_in_day_word_needs_confirmation() -> None:
+    for token in ("пслезавтра", "послезаптра"):
+        result = parse_phrase(f"{token} в 15 встреча", NOW)
+        assert result.starts_at == (NOW + timedelta(days=2)).replace(hour=15)
+        assert result.title == "встреча"
+        assert result.needs_confirmation
+
+
+def test_two_missing_letters_are_not_a_date_match() -> None:
+    result = parse_phrase("послезафра встреча", NOW)
+    assert result.kind == "unknown"
+
+
+def test_one_missing_letter_in_weekday_needs_confirmation() -> None:
+    result = parse_phrase("в пяницу в 15 встреча", NOW)
+    assert result.starts_at == (NOW + timedelta(days=5)).replace(hour=15)
+    assert result.title == "встреча"
+    assert result.needs_confirmation
+
+
+def test_one_missing_letter_in_interval_unit_needs_confirmation() -> None:
+    result = parse_phrase("через 15 минт звонок", NOW)
+    assert result.starts_at == NOW + timedelta(minutes=15)
+    assert result.title == "звонок"
+    assert result.needs_confirmation
