@@ -53,8 +53,9 @@ _WEEKDAYS: dict[str, int] = {
     "sat": 5,
     "sun": 6,
 }
+_WEEKDAY_NAMES = "|".join(_WEEKDAYS)
 _WEEKDAY_RE = re.compile(
-    r"\b(?:(next|следующий|следующую)\s+)?(?:в\s+|on\s+)?(" + "|".join(_WEEKDAYS) + r")\b",
+    rf"\b(?:(next|следующий|следующую)\s+)?(?:в\s+|on\s+)?({_WEEKDAY_NAMES})\b",
     re.IGNORECASE,
 )
 
@@ -64,7 +65,8 @@ _RELATIVE_RE = re.compile(
     re.IGNORECASE,
 )
 
-_TIME_RE = re.compile(r"\b(?:в|at)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", re.IGNORECASE)
+_TIME_PATTERN = r"\b(?:в|at)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b"
+_TIME_RE = re.compile(_TIME_PATTERN, re.IGNORECASE)
 
 _FUZZY_DAYS = {
     "послезавтра": 2,
@@ -95,7 +97,8 @@ def _one_letter_off(actual: str, expected: str) -> bool:
     if len(actual) == len(expected):
         return sum(a != b for a, b in zip(actual, expected, strict=True)) == 1
     if len(actual) + 1 == len(expected):
-        return any(actual == expected[:i] + expected[i + 1 :] for i in range(len(expected)))
+        positions = range(len(expected))
+        return any(actual == expected[:i] + expected[i + 1 :] for i in positions)
     return False
 
 
@@ -103,8 +106,8 @@ def _approximate_value(text: str, options: dict[str, int]) -> int | None:
     text = text.lower()
     if text in options:
         return options[text]
-    candidates = {value for word, value in options.items() if _one_letter_off(text, word)}
-    return candidates.pop() if len(candidates) == 1 else None
+    matches = {value for word, value in options.items() if _one_letter_off(text, word)}
+    return matches.pop() if len(matches) == 1 else None
 
 
 @dataclass(frozen=True)
