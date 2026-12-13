@@ -11,7 +11,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
-NOTE_PREFIX = re.compile(r"^(?:запомни|запиши|remember|note)\s*[:\-—]?\s*(.+)$", re.IGNORECASE)
+NOTE_PREFIX = re.compile(
+    r"^(?:запомни|запиши|remember|note)\s*[:\-—]?\s*(.+)$", re.IGNORECASE
+)
 
 _DAY_WORDS: list[tuple[re.Pattern[str], int]] = [
     (re.compile(r"\b(?:послезавтра|day after tomorrow)\b", re.IGNORECASE), 2),
@@ -56,7 +58,9 @@ _WEEKDAYS: dict[str, int] = {
     "sun": 6,
 }
 _WEEKDAY_RE = re.compile(
-    r"\b(?:(next|следующий|следующую)\s+)?(?:в\s+|on\s+)?(" + "|".join(_WEEKDAYS) + r")\b",
+    r"\b(?:(next|следующий|следующую)\s+)?(?:в\s+|on\s+)?("
+    + "|".join(_WEEKDAYS)
+    + r")\b",
     re.IGNORECASE,
 )
 
@@ -66,7 +70,9 @@ _RELATIVE_RE = re.compile(
     re.IGNORECASE,
 )
 
-_TIME_RE = re.compile(r"\b(?:в|at)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", re.IGNORECASE)
+_TIME_RE = re.compile(
+    r"\b(?:в|at)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", re.IGNORECASE
+)
 
 _FUZZY_DAYS = {
     "послезавтра": 2,
@@ -97,7 +103,9 @@ def _one_letter_off(actual: str, expected: str) -> bool:
     if len(actual) == len(expected):
         return sum(a != b for a, b in zip(actual, expected, strict=True)) == 1
     if len(actual) + 1 == len(expected):
-        return any(actual == expected[:i] + expected[i + 1 :] for i in range(len(expected)))
+        return any(
+            actual == expected[:i] + expected[i + 1 :] for i in range(len(expected))
+        )
     return False
 
 
@@ -105,7 +113,9 @@ def _approximate_value(text: str, options: dict[str, int]) -> int | None:
     text = text.lower()
     if text in options:
         return options[text]
-    candidates = {value for word, value in options.items() if _one_letter_off(text, word)}
+    candidates = {
+        value for word, value in options.items() if _one_letter_off(text, word)
+    }
     return candidates.pop() if len(candidates) == 1 else None
 
 
@@ -175,7 +185,8 @@ def parse_phrase(text: str, now: datetime) -> Capture:
                 for text_candidate in (candidate.group(), first.group()):
                     day_offset = _approximate_value(text_candidate, _FUZZY_DAYS)
                     if day_offset is not None:
-                        spans.append((first.start(), first.start() + len(text_candidate)))
+                        start = first.start()
+                        spans.append((start, start + len(text_candidate)))
                         approximate = True
                         break
                 if approximate:
@@ -227,7 +238,8 @@ def parse_phrase(text: str, now: datetime) -> Capture:
             reason = f"{date_reason}; {reason}"
         return Capture("event", title, starts, True, reason)
 
-    starts = base.replace(hour=time_parts[0], minute=time_parts[1], second=0, microsecond=0)
+    hour, minute = time_parts
+    starts = base.replace(hour=hour, minute=minute, second=0, microsecond=0)
     if day_offset is None and weekday is None and starts <= now:
         return Capture("event", title, starts, True, "time already passed today")
     return Capture("event", title, starts, approximate, date_reason)
