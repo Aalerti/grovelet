@@ -20,21 +20,11 @@ class Vault:
         self.root.mkdir(parents=True, exist_ok=True)
 
     def list_notes(self) -> list[str]:
-        notes: list[str] = []
-
-        def visit(directory: Path) -> None:
-            files: list[Path] = []
-            for entry in sorted(directory.iterdir(), key=lambda path: path.name):
-                if entry.is_symlink():
-                    continue
-                if entry.is_dir():
-                    visit(entry)
-                elif entry.suffix == ".md" and entry.is_file():
-                    files.append(entry)
-            notes.extend(str(path.relative_to(self.root)) for path in files)
-
-        visit(self.root)
-        return notes
+        return sorted(
+            str(path.relative_to(self.root))
+            for path in self.root.rglob("*.md")
+            if not path.is_symlink() and path.is_file()
+        )
 
     def read_note(self, rel: str) -> str:
         path = self._resolve(rel)

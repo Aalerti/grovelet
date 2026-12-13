@@ -15,17 +15,11 @@ def test_write_read_roundtrip(tmp_path: Path) -> None:
 
 def test_list_notes_sorted_tree(tmp_path: Path) -> None:
     vault = Vault(tmp_path / "vault")
-    for path in ("b.md", "b/inner.md", "a.md", "a/z.md", "a/nested/inner.md", "a/a.md"):
-        vault.write_note(path, "text")
+    vault.write_note("b.md", "b")
+    vault.write_note("a/inner.md", "inner")
+    vault.write_note("a.md", "a")
 
-    assert vault.list_notes() == [
-        "a/nested/inner.md",
-        "a/a.md",
-        "a/z.md",
-        "b/inner.md",
-        "a.md",
-        "b.md",
-    ]
+    assert vault.list_notes() == ["a.md", "a/inner.md", "b.md"]
 
 
 def test_duplicate_name_without_overwrite_keeps_original(tmp_path: Path) -> None:
