@@ -17,8 +17,9 @@ def test_tomorrow_with_time() -> None:
 def test_tomorrow_with_minutes() -> None:
     result = parse_phrase("завтра в 15:30 стоматолог", NOW)
 
-    assert result.starts_at == datetime(2026, 11, 30, 15, 30, tzinfo=UTC)
-    assert not result.needs_confirmation
+    assert result == Capture(
+        "event", "стоматолог", datetime(2026, 11, 30, 15, 30, tzinfo=UTC), False
+    )
 
 
 def test_mixed_language() -> None:
@@ -31,6 +32,7 @@ def test_mixed_language() -> None:
 def test_weekday_ru() -> None:
     result = parse_phrase("в пятницу в 15 встреча", NOW)
 
+    assert result.kind == "event"
     assert result.starts_at == datetime(2026, 12, 4, 15, 0, tzinfo=UTC)
     assert result.title == "встреча"
 
@@ -38,6 +40,7 @@ def test_weekday_ru() -> None:
 def test_next_weekday_en_defaults_to_nine_and_asks() -> None:
     result = parse_phrase("next mon standup", NOW)
 
+    assert result.kind == "event"
     assert result.starts_at == datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
     assert result.needs_confirmation
     assert result.title == "standup"
@@ -46,6 +49,7 @@ def test_next_weekday_en_defaults_to_nine_and_asks() -> None:
 def test_relative_hours_ru() -> None:
     result = parse_phrase("через 2 часа звонок", NOW)
 
+    assert result.kind == "event"
     assert result.starts_at == NOW + timedelta(hours=2)
     assert result.title == "звонок"
 
@@ -53,12 +57,15 @@ def test_relative_hours_ru() -> None:
 def test_relative_minutes_en() -> None:
     result = parse_phrase("in 30 minutes call", NOW)
 
+    assert result.kind == "event"
     assert result.starts_at == NOW + timedelta(minutes=30)
+    assert result.title == "call"
 
 
 def test_pm_time() -> None:
     result = parse_phrase("at 3pm meeting", NOW)
 
+    assert result.kind == "event"
     assert result.starts_at == datetime(2026, 11, 29, 15, 0, tzinfo=UTC)
     assert not result.needs_confirmation
 
@@ -66,6 +73,7 @@ def test_pm_time() -> None:
 def test_passed_time_today_asks_confirmation() -> None:
     result = parse_phrase("в 9 звонок", NOW)
 
+    assert result.kind == "event"
     assert result.needs_confirmation
     assert result.reason == "time already passed today"
 
@@ -106,6 +114,7 @@ def test_invalid_hour_is_not_parsed() -> None:
 def test_tomorrow_at_midnight_uses_next_calendar_date() -> None:
     result = parse_phrase("tomorrow at 12am maintenance", NOW)
 
+    assert result.kind == "event"
     assert result.starts_at is not None
     assert result.starts_at.hour == 0
     assert not result.needs_confirmation
@@ -114,6 +123,7 @@ def test_tomorrow_at_midnight_uses_next_calendar_date() -> None:
 def test_exact_weekdays_ru_short() -> None:
     for days, form in enumerate(("пн", "вт", "ср", "чт", "пт", "сб", "вс"), 1):
         result = parse_phrase(f"в {form} в 15 встреча", NOW)
+        assert result.kind == "event"
         assert result.starts_at == (NOW + timedelta(days=days)).replace(hour=15)
         assert result.title == "встреча"
         assert not result.needs_confirmation
@@ -122,6 +132,7 @@ def test_exact_weekdays_ru_short() -> None:
 def test_additional_english_weekday_forms() -> None:
     for form, days in (("tues", 2), ("thur", 4), ("thurs", 4)):
         result = parse_phrase(f"on {form} at 3pm meeting", NOW)
+        assert result.kind == "event"
         assert result.starts_at == (NOW + timedelta(days=days)).replace(hour=15)
         assert result.title == "meeting"
 
@@ -129,6 +140,7 @@ def test_additional_english_weekday_forms() -> None:
 def test_one_missing_or_replaced_letter_in_day_word_needs_confirmation() -> None:
     for token in ("пслезавтра", "послезаптра"):
         result = parse_phrase(f"{token} в 15 встреча", NOW)
+        assert result.kind == "event"
         assert result.starts_at == (NOW + timedelta(days=2)).replace(hour=15)
         assert result.title == "встреча"
         assert result.needs_confirmation
@@ -141,6 +153,7 @@ def test_two_missing_letters_are_not_a_date_match() -> None:
 
 def test_one_missing_letter_in_weekday_needs_confirmation() -> None:
     result = parse_phrase("в пяницу в 15 встреча", NOW)
+    assert result.kind == "event"
     assert result.starts_at == (NOW + timedelta(days=5)).replace(hour=15)
     assert result.title == "встреча"
     assert result.needs_confirmation
@@ -148,6 +161,7 @@ def test_one_missing_letter_in_weekday_needs_confirmation() -> None:
 
 def test_one_missing_letter_in_interval_unit_needs_confirmation() -> None:
     result = parse_phrase("через 15 минт звонок", NOW)
+    assert result.kind == "event"
     assert result.starts_at == NOW + timedelta(minutes=15)
     assert result.title == "звонок"
     assert result.needs_confirmation
@@ -160,6 +174,7 @@ def test_each_letter_of_relative_day_may_be_omitted_or_replaced() -> None:
         prefix, suffix = word[:position], word[position + 1 :]
         for typo in (prefix + suffix, prefix + "щ" + suffix):
             result = parse_phrase(f"{typo} в 15 встреча", NOW)
+            assert result.kind == "event"
             assert result.starts_at == expected, typo
             assert result.title == "встреча"
             assert result.needs_confirmation
@@ -167,6 +182,7 @@ def test_each_letter_of_relative_day_may_be_omitted_or_replaced() -> None:
 
 def test_interval_hour_word_may_omit_one_letter() -> None:
     result = parse_phrase("через 1 чс звонок", NOW)
+    assert result.kind == "event"
     assert result.starts_at == NOW + timedelta(hours=1)
     assert result.title == "звонок"
     assert result.needs_confirmation
