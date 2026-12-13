@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import cache
 from typing import Literal
 
 _DAY_WORDS: list[tuple[re.Pattern[str], int]] = [
@@ -78,10 +79,11 @@ _FUZZY_DAYS = {
 }
 _FUZZY_WEEKDAYS = {word: day for word, day in _WEEKDAYS.items() if len(word) >= 5}
 _FUZZY_UNITS = {
-    **dict.fromkeys(("часа", "часов", "hour", "hours"), 60),
+    **dict.fromkeys(("час", "часа", "часов", "hour", "hours"), 60),
     **dict.fromkeys(("минута", "минуту", "минуты", "минут", "minute", "minutes"), 1),
 }
-_WORD = r"[^\W\d_]+"
+_LETTER = r"[^\W\d_]"
+_WORD = rf"{_LETTER}+"
 _FUZZY_DAY_RE = re.compile(rf"\b(?:{_WORD}\s+{_WORD}\s+{_WORD}|{_WORD})\b")
 _FUZZY_WEEKDAY_RE = re.compile(
     rf"\b(?:(next|следующий|следующую)\s+)?(?:в\s+|on\s+)?({_WORD})\b",
@@ -92,14 +94,25 @@ _FUZZY_RELATIVE_RE = re.compile(rf"\b(?:через|in)\s+(\d+)\s*({_WORD})\b", r
 DEFAULT_HOUR = 9
 
 
+@cache
+def _single_letter_pattern(expected: str) -> re.Pattern[str]:
+    """Build one regex alternative for each letter that may be mistyped."""
+    alternatives = []
+    for i, letter in enumerate(expected):
+        if not letter.isalpha():
+            continue
+        before = re.escape(expected[:i])
+        after = re.escape(expected[i + 1 :])
+        optional = f"{re.escape(letter)}?"
+        alternatives.append(f"{before}(?:{optional}|{_LETTER}){after}")
+    return re.compile("|".join(alternatives) or r"(?!)")
+
+
 def _one_letter_off(actual: str, expected: str) -> bool:
-    """One replacement or one missing letter, not arbitrary edit distance."""
-    if len(actual) == len(expected):
-        return sum(a != b for a, b in zip(actual, expected, strict=True)) == 1
-    if len(actual) + 1 == len(expected):
-        positions = range(len(expected))
-        return any(actual == expected[:i] + expected[i + 1 :] for i in positions)
-    return False
+    # Each alternative has only one flexible position. The optional
+    # original letter may match intact, so exclude the exact spelling here.
+    pattern = _single_letter_pattern(expected)
+    return actual != expected and pattern.fullmatch(actual) is not None
 
 
 def _approximate_value(text: str, options: dict[str, int]) -> int | None:

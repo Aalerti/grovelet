@@ -151,3 +151,22 @@ def test_one_missing_letter_in_interval_unit_needs_confirmation() -> None:
     assert result.starts_at == NOW + timedelta(minutes=15)
     assert result.title == "звонок"
     assert result.needs_confirmation
+
+
+def test_each_letter_of_relative_day_may_be_omitted_or_replaced() -> None:
+    word = "послезавтра"
+    expected = (NOW + timedelta(days=2)).replace(hour=15)
+    for position in range(len(word)):
+        prefix, suffix = word[:position], word[position + 1 :]
+        for typo in (prefix + suffix, prefix + "щ" + suffix):
+            result = parse_phrase(f"{typo} в 15 встреча", NOW)
+            assert result.starts_at == expected, typo
+            assert result.title == "встреча"
+            assert result.needs_confirmation
+
+
+def test_interval_hour_word_may_omit_one_letter() -> None:
+    result = parse_phrase("через 1 чс звонок", NOW)
+    assert result.starts_at == NOW + timedelta(hours=1)
+    assert result.title == "звонок"
+    assert result.needs_confirmation
