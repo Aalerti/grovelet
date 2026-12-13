@@ -89,4 +89,4 @@ def test_roundtrip_preserves_markdown_whitespace(tmp_path: Path) -> None:
     content = "\n# Grovelet\n\nТекст заметки.  \n\n"
     vault.write_note("note.md", content)
 
-    assert vault.read_note("note.md").strip() == content.strip()
+    assert vault.read_note("note.md") == content
