@@ -1,0 +1,118 @@
+"""SQLite index over the vault + calendar storage (rebuildable, decision E1).
+
+Files stay the source of truth; everything here can be rebuilt from them.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import sqlite3
+from pathlib import Path
+
+from grovelet.vault import Vault
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS notes (
+    path TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    mtime REAL NOT NULL,
+    content_hash TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS links (
+    src TEXT NOT NULL,
+    dst TEXT NOT NULL,
+    PRIMARY KEY (src, dst)
+);
+CREATE TABLE IF NOT EXISTS tags (
+    note TEXT NOT NULL,
+    tag TEXT NOT NULL,
+    PRIMARY KEY (note, tag)
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5 (path, title, body);
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    starts_at TEXT NOT NULL,
+    ends_at TEXT,
+    remind_minutes INTEGER NOT NULL DEFAULT 15,
+    version INTEGER NOT NULL DEFAULT 1,
+    deleted INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+"""
+
+WIKI_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
+TAG = re.compile(r"(?:^|\s)#([\w/-]+)")
+HEADING = re.compile(r"^#\s+(.+)$", re.MULTILINE)
+
+
+def connect(db_path: Path) -> sqlite3.Connection:
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def init_db(conn: sqlite3.Connection) -> None:
+    conn.executescript(SCHEMA)
+
+
+def note_title(rel: str, content: str) -> str:
+    heading = HEADING.search(content)
+    if heading:
+        return heading.group(1).strip()
+    return Path(rel).stem
+
+
+def index_note(conn: sqlite3.Connection, rel: str, content: str, mtime: float) -> None:
+    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    conn.execute(
+        "INSERT INTO notes (path, title, mtime, content_hash) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(path) DO UPDATE SET "
+        "title = excluded.title, mtime = excluded.mtime, content_hash = excluded.content_hash",
+        (rel, note_title(rel, content), mtime, digest),
+    )
+    conn.execute("DELETE FROM links WHERE src = ?", (rel,))
+    conn.executemany(
+        "INSERT OR IGNORE INTO links (src, dst) VALUES (?, ?)",
+        [(rel, match.group(1).strip()) for match in WIKI_LINK.finditer(content)],
+    )
+    conn.execute("DELETE FROM tags WHERE note = ?", (rel,))
+    conn.executemany(
+        "INSERT OR IGNORE INTO tags (note, tag) VALUES (?, ?)",
+        [(rel, match.group(1)) for match in TAG.finditer(content)],
+    )
+    conn.execute("DELETE FROM notes_fts WHERE path = ?", (rel,))
+    conn.execute(
+        "INSERT INTO notes_fts (path, title, body) VALUES (?, ?, ?)",
+        (rel, note_title(rel, content), content),
+    )
+
+
+def rebuild_index(conn: sqlite3.Connection, vault: Vault) -> int:
+    for table in ("notes", "links", "tags", "notes_fts"):
+        conn.execute(f"DELETE FROM {table}")  # noqa: S608 - table names are constants
+    count = 0
+    for rel in vault.list_notes():
+        content = vault.read_note(rel)
+        mtime = (vault.root / rel).stat().st_mtime
+        index_note(conn, rel, content, mtime)
+        count += 1
+    conn.commit()
+    return count
+
+
+def search_notes(conn: sqlite3.Connection, query: str) -> list[str]:
+    tokens = query.split()
+    if not tokens:
+        return []
+    # Prefix matching stands in for Russian morphology: "стоматолог" finds "стоматологу".
+    match = " ".join('"' + token.replace('"', '""') + '"*' for token in tokens)
+    rows = conn.execute(
+        "SELECT path FROM notes_fts WHERE notes_fts MATCH ? ORDER BY rank", (match,)
+    )
+    return [str(row["path"]) for row in rows]
