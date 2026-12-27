@@ -19,7 +19,7 @@ three-way merge (diff3) — отдельные этапы плана.
 ```
 backend/   Python: API, sync, планировщик, Telegram-бот, ИИ (ревью владельца)
 app/       Flutter-клиенты (генерируется ассистентом, ревью — CI)
-docs/      QUESTIONS.md (решения), ROADMAP.md (этапы 0–9), adr/
+docs/      QUESTIONS.md (решения), ROADMAP.md (этапы 0–10), adr/
 ```
 
 ## Разработка

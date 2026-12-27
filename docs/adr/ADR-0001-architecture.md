@@ -1,7 +1,7 @@
 # ADR-0001: Архитектура Grovelet — вариант 4а
 
 - Статус: принят (2026-11-29, владелец)
-- Контекст: docs/QUESTIONS.md (все решения), docs/ROADMAP.md (этапы 0–9)
+- Контекст: docs/QUESTIONS.md (все решения), docs/ROADMAP.md (этапы 0–10)
 
 ## Контекст
 
@@ -42,6 +42,9 @@
 7. **ИИ** — дешёвый облачный API, только саммари дня в MVP, детерминированный
    fallback обязателен. **Privacy: в облако уходят только события календаря;
    содержимое заметок никогда не покидает сервер** (allowlist полей + тест).
+   Дополнение от 2026-12-27: исключение — MCP-сервер (D6, этап 10). Он выключен
+   по умолчанию и включается только после предупреждения, что данные уходят
+   провайдеру ИИ и Grovelet не отвечает за их конфиденциальность.
 8. **Стек**: Python 3.12+, FastAPI, SQLite, APScheduler, uv, pytest/ruff/mypy;
    Flutter: Riverpod, go_router, drift, flutter_local_notifications.
    Монорепо backend/ + app/; CI GitHub Actions (публичный репо Aalerti/grovelet).
