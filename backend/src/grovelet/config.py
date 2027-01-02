@@ -1,7 +1,9 @@
 """Application settings, loaded from GROVELET_* environment variables or .env."""
 
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,10 +15,23 @@ class Settings(BaseSettings):
     vault_dir: Path = Path("data/vault")
     db_path: Path = Path("data/grovelet.db")
     home_timezone: str = "Europe/Moscow"
-    # Empty token is dev-only; the auth PR (stage 1) rejects it in production.
+    # With an empty token the private API answers 503 instead of opening up.
     api_token: str = ""
     http_proxy: str | None = None
     no_proxy: str = "127.0.0.1,localhost"
+
+    @field_validator("home_timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (KeyError, ValueError, OSError) as exc:
+            raise ValueError(f"unknown timezone: {value}") from exc
+        return value
+
+    @property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.home_timezone)
 
 
 def load_settings() -> Settings:

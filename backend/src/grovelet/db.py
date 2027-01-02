@@ -6,11 +6,16 @@ Files stay the source of truth; everything here can be rebuilt from them.
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from grovelet.vault import Vault
+
+logger = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS notes (
@@ -43,6 +48,10 @@ CREATE TABLE IF NOT EXISTS events (
 );
 """
 
+# Applied in order, exactly once. PRAGMA user_version stores how many have run.
+# Never edit a released entry: append a new one instead.
+MIGRATIONS: tuple[str, ...] = (SCHEMA,)
+
 WIKI_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
 TAG = re.compile(r"(?:^|\s)#([\w/-]+)")
 HEADING = re.compile(r"^#\s+(.+)$", re.MULTILINE)
@@ -50,7 +59,9 @@ HEADING = re.compile(r"^#\s+(.+)$", re.MULTILINE)
 
 def connect(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path)
+    # A FastAPI request may hop between worker threads, but it uses its own
+    # connection sequentially, so the same-thread check would only misfire.
+    conn = sqlite3.connect(db_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
@@ -58,7 +69,31 @@ def connect(db_path: Path) -> sqlite3.Connection:
 
 
 def init_db(conn: sqlite3.Connection) -> None:
-    conn.executescript(SCHEMA)
+    done = int(conn.execute("PRAGMA user_version").fetchone()[0])
+    for number, script in enumerate(MIGRATIONS[done:], start=done + 1):
+        try:
+            conn.executescript(
+                f"BEGIN IMMEDIATE; {script}; PRAGMA user_version = {number}; COMMIT;"
+            )
+        except sqlite3.Error:
+            if conn.in_transaction:
+                conn.rollback()
+            raise
+
+
+@contextmanager
+def transaction(conn: sqlite3.Connection) -> Iterator[None]:
+    """Take the write lock up front, commit on success, roll back on error.
+
+    SQLite allows one writer, so this also serializes vault file changes.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+    except BaseException:
+        conn.rollback()
+        raise
+    conn.commit()
 
 
 def note_title(rel: str, content: str) -> str:
@@ -99,7 +134,12 @@ def rebuild_index(conn: sqlite3.Connection, vault: Vault) -> int:
         conn.execute(f"DELETE FROM {table}")  # noqa: S608 - table names are constants
     count = 0
     for rel in vault.list_notes():
-        content = vault.read_note(rel)
+        try:
+            content = vault.read_note(rel)
+        except UnicodeDecodeError:
+            # One broken file must not keep the whole service from starting.
+            logger.warning("skipping note that is not valid UTF-8: %s", rel)
+            continue
         mtime = (vault.root / rel).stat().st_mtime
         index_note(conn, rel, content, mtime)
         count += 1
