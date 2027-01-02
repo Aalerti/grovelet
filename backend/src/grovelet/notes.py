@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from grovelet.db import content_hash, index_note, note_title, unindex_note
+from grovelet.event_notes import forget_note, rename_note
 from grovelet.vault import Vault, VaultError
 
 
@@ -83,6 +84,7 @@ def delete_note(
     _require_version(vault, path, base_hash)
     vault.delete_note(path)
     unindex_note(conn, path)
+    forget_note(conn, path)
 
 
 def move_note(conn: sqlite3.Connection, vault: Vault, source: str, target: str) -> Note:
@@ -90,6 +92,7 @@ def move_note(conn: sqlite3.Connection, vault: Vault, source: str, target: str) 
     unindex_note(conn, source)
     note = get_note(vault, target)
     index_note(conn, target, note.content, _mtime(vault, target))
+    rename_note(conn, source, target)
     return note
 
 
