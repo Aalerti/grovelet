@@ -68,6 +68,13 @@ MIGRATIONS: tuple[str, ...] = (
     UPDATE events SET uid = lower(hex(randomblob(16)));
     CREATE UNIQUE INDEX events_uid ON events (uid);
     """,
+    """
+    CREATE TABLE event_notes (
+        event_id INTEGER NOT NULL REFERENCES events (id),
+        note_path TEXT NOT NULL,
+        PRIMARY KEY (event_id, note_path)
+    );
+    """,
 )
 
 WIKI_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
