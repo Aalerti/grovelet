@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from grovelet.api.deps import ConnDep, ServicesDep
 from grovelet.api.events import EventOut
-from grovelet.capture.service import Draft, capture_phrase
+from grovelet.capture.service import Draft, capture_phrase, read_phrase
 from grovelet.db import transaction
 
 router = APIRouter(tags=["capture"])
@@ -28,6 +28,26 @@ class CaptureOut(BaseModel):
 
     event: EventOut | None = None
     draft: DraftOut | None = None
+
+
+class PreviewOut(DraftOut):
+    """`certain` is true when the phrase can be saved without asking."""
+
+    certain: bool
+
+
+@router.post("/capture/preview")
+def preview(body: CaptureBody, services: ServicesDep) -> PreviewOut:
+    """Show what a phrase means while it is being typed. Saves nothing.
+
+    The client then creates the event itself, through its offline queue.
+    """
+    result = read_phrase(body.text, services.clock(), services.settings.tz)
+    if isinstance(result, Draft):
+        return PreviewOut(**vars(result), certain=False)
+    return PreviewOut(
+        title=result.title, starts_at=result.starts_at, reason="", certain=True
+    )
 
 
 @router.post("/capture")
