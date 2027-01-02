@@ -12,6 +12,7 @@ from grovelet.capture.service import Draft, capture_phrase
 from grovelet.due import when_text
 from grovelet.events import EventInput, create_event, utc_text
 from grovelet.telegram.answer import ALREADY_DONE, Answer, Context
+from grovelet.telegram.item_actions import on_event, on_reminder
 
 HELP = (
     "Напиши фразу с датой и временем, и я создам событие.\n\n"
@@ -63,7 +64,11 @@ def on_draft(ctx: Context, args: list[str]) -> Answer:
     return Answer("Записал.")
 
 
-ACTIONS: Mapping[str, Callable[[Context, list[str]], Answer]] = {"draft": on_draft}
+ACTIONS: Mapping[str, Callable[[Context, list[str]], Answer]] = {
+    "draft": on_draft,
+    "event": on_event,
+    "reminder": on_reminder,
+}
 
 
 def on_button(ctx: Context, action: str) -> Answer:

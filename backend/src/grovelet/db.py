@@ -142,6 +142,10 @@ MIGRATIONS: tuple[str, ...] = (
         starts_at TEXT NOT NULL
     );
     """,
+    """
+    ALTER TABLE events ADD COLUMN done INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE notifications ADD COLUMN buttons TEXT NOT NULL DEFAULT '[]';
+    """,
 )
 
 WIKI_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")

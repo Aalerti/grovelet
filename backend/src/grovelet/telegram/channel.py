@@ -1,7 +1,7 @@
 """Deliver notifications from the outbox to the owner's chat."""
 
 from grovelet.notifications import Notification
-from grovelet.telegram.client import TelegramClient
+from grovelet.telegram.client import TelegramClient, keyboard
 
 
 class TelegramChannel:
@@ -10,4 +10,6 @@ class TelegramChannel:
         self._chat_id = chat_id
 
     def send(self, notification: Notification) -> str:
-        return str(self._client.send_message(self._chat_id, notification.text))
+        markup = keyboard(notification.buttons)
+        message_id = self._client.send_message(self._chat_id, notification.text, markup)
+        return str(message_id)

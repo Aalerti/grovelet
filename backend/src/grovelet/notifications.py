@@ -5,13 +5,15 @@ delays a message instead of losing it, and the unique key keeps the same
 reminder from being created twice.
 """
 
+import json
 import logging
 import sqlite3
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Protocol
 
+from grovelet.buttons import Button
 from grovelet.events import utc_text
 
 logger = logging.getLogger(__name__)
@@ -26,6 +28,7 @@ class NewNotification:
     expires_at: datetime
     event_id: int | None = None
     reminder_id: int | None = None
+    buttons: tuple[Button, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -35,6 +38,7 @@ class Notification:
     text: str
     event_id: int | None
     reminder_id: int | None
+    buttons: tuple[Button, ...] = ()
 
 
 class ChannelDown(Exception):
@@ -53,14 +57,15 @@ class Channel(Protocol):
 def enqueue(conn: sqlite3.Connection, item: NewNotification, now: datetime) -> bool:
     cursor = conn.execute(
         "INSERT OR IGNORE INTO notifications "
-        "(key, kind, text, event_id, reminder_id, due_at, expires_at, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "(key, kind, text, event_id, reminder_id, buttons, "
+        "due_at, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             item.key,
             item.kind,
             item.text,
             item.event_id,
             item.reminder_id,
+            json.dumps([asdict(button) for button in item.buttons]),
             utc_text(item.due_at),
             utc_text(item.expires_at),
             utc_text(now),
@@ -75,7 +80,7 @@ def is_queued(conn: sqlite3.Connection, key: str) -> bool:
 
 
 _PENDING = """
-SELECT n.id, n.kind, n.text, n.event_id, n.reminder_id,
+SELECT n.id, n.kind, n.text, n.event_id, n.reminder_id, n.buttons,
        d.id AS device_id, d.kind AS device_kind
 FROM notifications n
 JOIN devices d ON d.enabled = 1 AND d.created_at <= n.created_at
@@ -105,7 +110,12 @@ def deliver_pending(
         if channel is None or kind in down:
             continue
         notification = Notification(
-            row["id"], row["kind"], row["text"], row["event_id"], row["reminder_id"]
+            id=row["id"],
+            kind=row["kind"],
+            text=row["text"],
+            event_id=row["event_id"],
+            reminder_id=row["reminder_id"],
+            buttons=tuple(Button(**item) for item in json.loads(row["buttons"])),
         )
         external_id = error = None
         try:

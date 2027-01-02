@@ -36,11 +36,16 @@ class EventBody(BaseModel):
     starts_at: AwareDatetime
     ends_at: AwareDatetime | None = None
     remind_minutes: int = Field(default=15, ge=0, le=MAX_REMIND_MINUTES)
+    done: bool = False
 
     def to_input(self) -> EventInput:
         try:
             return EventInput(
-                self.title, self.starts_at, self.ends_at, self.remind_minutes
+                self.title,
+                self.starts_at,
+                self.ends_at,
+                self.remind_minutes,
+                self.done,
             )
         except (ValueError, OverflowError) as exc:
             raise HTTPException(
@@ -55,6 +60,7 @@ class EventOut(BaseModel):
     starts_at: datetime
     ends_at: datetime | None
     remind_minutes: int
+    done: bool
     version: int
     created_at: datetime
     updated_at: datetime
@@ -68,6 +74,7 @@ class EventOut(BaseModel):
             starts_at=event.data.starts_at,
             ends_at=event.data.ends_at,
             remind_minutes=event.data.remind_minutes,
+            done=event.data.done,
             version=event.version,
             created_at=event.created_at,
             updated_at=event.updated_at,
@@ -141,9 +148,11 @@ async def import_ics(
             for item in events:
                 data = item.data
                 known = get_event_by_uid(conn, item.uid)
-                if known is not None:  # the file knows nothing about our reminders
+                if known is not None:  # the file does not carry these two
                     data = replace_fields(
-                        data, remind_minutes=known.data.remind_minutes
+                        data,
+                        remind_minutes=known.data.remind_minutes,
+                        done=known.data.done,
                     )
                 results[put_event(conn, item.uid, data, services.clock())] += 1
         return ImportOut(
