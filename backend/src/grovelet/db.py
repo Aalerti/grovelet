@@ -103,14 +103,17 @@ def note_title(rel: str, content: str) -> str:
     return Path(rel).stem
 
 
+def content_hash(content: str) -> str:
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
 def index_note(conn: sqlite3.Connection, rel: str, content: str, mtime: float) -> None:
-    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
     conn.execute(
         "INSERT INTO notes (path, title, mtime, content_hash) VALUES (?, ?, ?, ?) "
         "ON CONFLICT(path) DO UPDATE SET "
         "title = excluded.title, mtime = excluded.mtime, "
         "content_hash = excluded.content_hash",
-        (rel, note_title(rel, content), mtime, digest),
+        (rel, note_title(rel, content), mtime, content_hash(content)),
     )
     conn.execute("DELETE FROM links WHERE src = ?", (rel,))
     conn.executemany(
@@ -127,6 +130,13 @@ def index_note(conn: sqlite3.Connection, rel: str, content: str, mtime: float) -
         "INSERT INTO notes_fts (path, title, body) VALUES (?, ?, ?)",
         (rel, note_title(rel, content), content),
     )
+
+
+def unindex_note(conn: sqlite3.Connection, rel: str) -> None:
+    conn.execute("DELETE FROM notes WHERE path = ?", (rel,))
+    conn.execute("DELETE FROM links WHERE src = ?", (rel,))
+    conn.execute("DELETE FROM tags WHERE note = ?", (rel,))
+    conn.execute("DELETE FROM notes_fts WHERE path = ?", (rel,))
 
 
 def rebuild_index(conn: sqlite3.Connection, vault: Vault) -> int:
