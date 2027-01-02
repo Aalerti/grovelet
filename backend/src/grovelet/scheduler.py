@@ -30,7 +30,7 @@ class Heartbeat:
         with closing(connect(self._settings.db_path)) as conn:
             now = self._clock()
             with transaction(conn):
-                collect_due(conn, now, self._settings.tz)
+                collect_due(conn, now, self._settings)
             # The network is slow, so the write lock is already released here.
             deliver_pending(conn, self._channels, now)
 

@@ -3,7 +3,7 @@
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 
 import pytest
@@ -45,6 +45,8 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
         home_timezone="Europe/Moscow",
         api_token=TOKEN,
         scheduler_enabled=False,
+        # The clock starts at 13:00: daily messages stay out of unrelated tests.
+        summary_time=time(23, 59),
     )
 
 
