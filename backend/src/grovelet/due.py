@@ -6,21 +6,67 @@ up (decision B5: up to 24 hours back).
 """
 
 import sqlite3
-from datetime import datetime, timedelta
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from grovelet.config import Settings
 from grovelet.cron_rules import CronSchedule, list_rules
+from grovelet.day_summary import day_bounds, day_summary
 from grovelet.events import EVENT_COLUMNS, event_from_row, utc_text
-from grovelet.notifications import NewNotification, enqueue
+from grovelet.notifications import NewNotification, enqueue, is_queued
 from grovelet.reminders import REMINDER_COLUMNS, reminder_from_row
 
 CATCH_UP = timedelta(hours=24)
 
 
-def collect_due(conn: sqlite3.Connection, now: datetime, home: ZoneInfo) -> None:
+@dataclass(frozen=True)
+class DailyMessage:
+    """Something the owner gets once a day at a fixed local time."""
+
+    kind: str
+    at: time
+    render: Callable[[sqlite3.Connection, date, ZoneInfo], str]
+
+
+def daily_messages(settings: Settings) -> list[DailyMessage]:
+    return [DailyMessage("summary", settings.summary_time, day_summary)]
+
+
+def collect_due(conn: sqlite3.Connection, now: datetime, settings: Settings) -> None:
+    home = settings.tz
+    collect_daily(conn, now, home, daily_messages(settings))
     collect_events(conn, now, home)
     collect_reminders(conn, now)
     collect_cron_rules(conn, now, home)
+
+
+def collect_daily(
+    conn: sqlite3.Connection,
+    now: datetime,
+    home: ZoneInfo,
+    messages: Iterable[DailyMessage],
+) -> None:
+    """Only today's message makes sense, so it expires at midnight (B5)."""
+    today = now.astimezone(home).date()
+    _, midnight = day_bounds(today, home)
+    for message in messages:
+        due_at = datetime.combine(today, message.at, home)
+        key = f"{message.kind}:{today.isoformat()}"
+        if due_at > now or is_queued(conn, key):
+            continue
+        enqueue(
+            conn,
+            NewNotification(
+                key=key,
+                kind=message.kind,
+                text=message.render(conn, today, home),
+                due_at=due_at,
+                expires_at=midnight,
+            ),
+            now,
+        )
 
 
 def when_text(moment: datetime, now: datetime, home: ZoneInfo) -> str:

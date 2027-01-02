@@ -69,6 +69,11 @@ def enqueue(conn: sqlite3.Connection, item: NewNotification, now: datetime) -> b
     return cursor.rowcount == 1
 
 
+def is_queued(conn: sqlite3.Connection, key: str) -> bool:
+    row = conn.execute("SELECT 1 FROM notifications WHERE key = ?", (key,)).fetchone()
+    return row is not None
+
+
 _PENDING = """
 SELECT n.id, n.kind, n.text, n.event_id, n.reminder_id,
        d.id AS device_id, d.kind AS device_kind

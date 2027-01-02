@@ -1,5 +1,6 @@
 """Application settings, loaded from GROVELET_* environment variables or .env."""
 
+from datetime import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -15,6 +16,8 @@ class Settings(BaseSettings):
     vault_dir: Path = Path("data/vault")
     db_path: Path = Path("data/grovelet.db")
     home_timezone: str = "Europe/Moscow"
+    # When the daily messages arrive, in the home timezone.
+    summary_time: time = time(8, 0)
     # With an empty token the private API answers 503 instead of opening up.
     api_token: str = ""
     # Off in tests and whenever a second process serves the same database.
