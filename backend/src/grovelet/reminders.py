@@ -73,6 +73,14 @@ def get_reminder(conn: sqlite3.Connection, reminder_id: int) -> Reminder | None:
     return None if row is None else reminder_from_row(row)
 
 
+def get_reminder_by_uid(conn: sqlite3.Connection, uid: str) -> Reminder | None:
+    row = conn.execute(
+        "SELECT " + REMINDER_COLUMNS + " FROM reminders WHERE uid = ? AND deleted = 0",  # noqa: S608
+        (uid,),
+    ).fetchone()
+    return None if row is None else reminder_from_row(row)
+
+
 def list_reminders(
     conn: sqlite3.Connection, *, include_done: bool = False
 ) -> list[Reminder]:
