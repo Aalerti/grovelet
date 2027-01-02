@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from typing import Literal
 
@@ -215,7 +215,11 @@ def parse_phrase(text: str, now: datetime) -> Capture:
 
     date_reason = "possible typo in date or interval" if approximate else ""
     if delta is not None:
-        return Capture("event", title, now + delta, approximate, date_reason)
+        # Via UTC: "in 2 hours" means elapsed time even when the clocks change.
+        moment = now + delta
+        if now.tzinfo is not None:
+            moment = (now.astimezone(UTC) + delta).astimezone(now.tzinfo)
+        return Capture("event", title, moment, approximate, date_reason)
 
     if day_offset is None and weekday is None and time_parts is None:
         return Capture("unknown", title, None, True, "no date or time found")
