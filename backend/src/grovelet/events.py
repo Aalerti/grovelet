@@ -95,6 +95,15 @@ def get_event(conn: sqlite3.Connection, event_id: int) -> Event | None:
     return None if row is None else event_from_row(row)
 
 
+def list_events(conn: sqlite3.Connection) -> list[Event]:
+    rows = conn.execute(
+        "SELECT "
+        + _COLUMNS  # noqa: S608
+        + " FROM events WHERE deleted = 0 ORDER BY starts_at, id"
+    )
+    return [event_from_row(row) for row in rows]
+
+
 def update_event(
     conn: sqlite3.Connection, event_id: int, data: EventInput, now: datetime
 ) -> Event | None:
