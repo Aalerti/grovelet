@@ -73,7 +73,8 @@ def index_note(conn: sqlite3.Connection, rel: str, content: str, mtime: float) -
     conn.execute(
         "INSERT INTO notes (path, title, mtime, content_hash) VALUES (?, ?, ?, ?) "
         "ON CONFLICT(path) DO UPDATE SET "
-        "title = excluded.title, mtime = excluded.mtime, content_hash = excluded.content_hash",
+        "title = excluded.title, mtime = excluded.mtime, "
+        "content_hash = excluded.content_hash",
         (rel, note_title(rel, content), mtime, digest),
     )
     conn.execute("DELETE FROM links WHERE src = ?", (rel,))
@@ -110,7 +111,8 @@ def search_notes(conn: sqlite3.Connection, query: str) -> list[str]:
     tokens = query.split()
     if not tokens:
         return []
-    # Prefix matching stands in for Russian morphology: "стоматолог" finds "стоматологу".
+    # Prefix matching stands in for Russian morphology:
+    # "стоматолог" finds "стоматологу".
     match = " ".join('"' + token.replace('"', '""') + '"*' for token in tokens)
     rows = conn.execute(
         "SELECT path FROM notes_fts WHERE notes_fts MATCH ? ORDER BY rank", (match,)
