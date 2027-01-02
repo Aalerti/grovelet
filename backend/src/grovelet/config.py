@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     # When the daily messages arrive, in the home timezone.
     summary_time: time = time(8, 0)
     morning_plan_time: time = time(8, 5)
+    evening_review_time: time = time(21, 0)
     # With an empty token the private API answers 503 instead of opening up.
     api_token: str = ""
     # From @BotFather. SecretStr prints as ********** in logs and tracebacks.

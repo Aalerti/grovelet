@@ -52,6 +52,7 @@ def test_answer_becomes_a_linked_note(
         "# Врач: осмотр\n\n05.12.2026 14:00\n\n## Итоги\n\nВсё хорошо\n"
     )
     assert event_note_paths(conn, event_id) == [path]
+    assert [event.data.done for event in list_events(conn)] == [True]
     assert [hit.path for hit in search_notes(conn, "хорошо")] == [path]
 
 

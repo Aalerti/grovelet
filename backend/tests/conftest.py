@@ -53,6 +53,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
         # The clock starts at 13:00: daily messages stay out of unrelated tests.
         summary_time=time(23, 59),
         morning_plan_time=time(23, 59),
+        evening_review_time=time(23, 59),
     )
 
 
