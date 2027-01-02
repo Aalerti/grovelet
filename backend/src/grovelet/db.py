@@ -109,6 +109,28 @@ MIGRATIONS: tuple[str, ...] = (
     INSERT INTO devices (name, kind, created_at)
     VALUES ('Telegram', 'telegram', '1970-01-01T00:00:00.000000+00:00');
     """,
+    """
+    CREATE TABLE notifications (
+        id INTEGER PRIMARY KEY,
+        key TEXT NOT NULL UNIQUE,
+        kind TEXT NOT NULL,
+        text TEXT NOT NULL,
+        event_id INTEGER REFERENCES events (id),
+        reminder_id INTEGER REFERENCES reminders (id),
+        due_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    );
+    -- A row means the matter is settled: sent, or refused for good.
+    CREATE TABLE deliveries (
+        notification_id INTEGER NOT NULL REFERENCES notifications (id),
+        device_id INTEGER NOT NULL REFERENCES devices (id) ON DELETE CASCADE,
+        settled_at TEXT NOT NULL,
+        external_id TEXT,
+        error TEXT,
+        PRIMARY KEY (notification_id, device_id)
+    );
+    """,
 )
 
 WIKI_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
