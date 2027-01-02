@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: mypy-src
+        name: mypy --strict (backend/src)
+        entry: uv run --project backend --locked mypy --config-file backend/pyproject.toml --strict backend/src
+        language: system
+        pass_filenames: false
+        files: '^(backend/(src/|pyproject\.toml$|uv\.lock$)|\.pre-commit-config\.yaml$)'
