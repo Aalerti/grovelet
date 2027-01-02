@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -80,3 +81,21 @@ def test_transaction_rolls_back_on_error(conn: sqlite3.Connection) -> None:
         raise RuntimeError
 
     assert conn.execute("SELECT COUNT(*) FROM tags").fetchone()[0] == 0
+
+
+def test_events_created_before_uid_existed_get_one(tmp_path: Path) -> None:
+    with closing(db.connect(tmp_path / "old.db")) as conn:
+        for number, script in enumerate(db.MIGRATIONS[:2], start=1):
+            conn.executescript(f"{script}; PRAGMA user_version = {number};")
+        for _ in range(2):
+            conn.execute(
+                "INSERT INTO events (title, starts_at, created_at, updated_at) "
+                "VALUES ('x', '', '', '')"
+            )
+        conn.commit()
+
+        init_db(conn)
+
+        uids = [row[0] for row in conn.execute("SELECT uid FROM events")]
+        assert len(set(uids)) == 2
+        assert all(len(uid) == 32 for uid in uids)

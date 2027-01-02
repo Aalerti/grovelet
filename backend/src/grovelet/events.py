@@ -3,6 +3,8 @@
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Literal
+from uuid import uuid4
 
 
 def as_utc(value: datetime) -> datetime:
@@ -40,14 +42,16 @@ class EventInput:
 @dataclass(frozen=True)
 class Event:
     id: int
+    uid: str
     data: EventInput
     version: int
     created_at: datetime
     updated_at: datetime
 
 
-_COLUMNS = (
-    "id, title, starts_at, ends_at, remind_minutes, version, created_at, updated_at"
+EVENT_COLUMNS = (
+    "id, uid, title, starts_at, ends_at, remind_minutes, version, "
+    "created_at, updated_at"
 )
 
 
@@ -55,6 +59,7 @@ def event_from_row(row: sqlite3.Row) -> Event:
     end: str | None = row["ends_at"]
     return Event(
         id=int(row["id"]),
+        uid=str(row["uid"]),
         data=EventInput(
             title=str(row["title"]),
             starts_at=datetime.fromisoformat(row["starts_at"]),
@@ -76,20 +81,48 @@ def _values(data: EventInput) -> tuple[str, str, str | None, int]:
     )
 
 
-def create_event(conn: sqlite3.Connection, data: EventInput, now: datetime) -> Event:
+def create_event(
+    conn: sqlite3.Connection, data: EventInput, now: datetime, uid: str | None = None
+) -> Event:
     stamp = utc_text(now)
     row = conn.execute(
         "INSERT INTO events"
-        "(title, starts_at, ends_at, remind_minutes, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?) RETURNING " + _COLUMNS,  # noqa: S608
-        (*_values(data), stamp, stamp),
+        "(uid, title, starts_at, ends_at, remind_minutes, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING " + EVENT_COLUMNS,  # noqa: S608
+        (uid or uuid4().hex, *_values(data), stamp, stamp),
     ).fetchone()
     return event_from_row(row)
 
 
+def get_event_by_uid(conn: sqlite3.Connection, uid: str) -> Event | None:
+    row = conn.execute(
+        "SELECT " + EVENT_COLUMNS + " FROM events WHERE uid = ? AND deleted = 0",  # noqa: S608
+        (uid,),
+    ).fetchone()
+    return None if row is None else event_from_row(row)
+
+
+def put_event(
+    conn: sqlite3.Connection, uid: str, data: EventInput, now: datetime
+) -> Literal["created", "updated", "unchanged"]:
+    """Make the event with this uid look like `data`, reviving a deleted one."""
+    current = get_event_by_uid(conn, uid)
+    if current is not None and current.data == data:
+        return "unchanged"
+    cursor = conn.execute(
+        "UPDATE events SET title = ?, starts_at = ?, ends_at = ?, remind_minutes = ?, "
+        "updated_at = ?, version = version + 1, deleted = 0 WHERE uid = ?",
+        (*_values(data), utc_text(now), uid),
+    )
+    if cursor.rowcount == 1:
+        return "updated"
+    create_event(conn, data, now, uid)
+    return "created"
+
+
 def get_event(conn: sqlite3.Connection, event_id: int) -> Event | None:
     row = conn.execute(
-        "SELECT " + _COLUMNS + " FROM events WHERE id = ? AND deleted = 0",  # noqa: S608
+        "SELECT " + EVENT_COLUMNS + " FROM events WHERE id = ? AND deleted = 0",  # noqa: S608
         (event_id,),
     ).fetchone()
     return None if row is None else event_from_row(row)
@@ -98,7 +131,7 @@ def get_event(conn: sqlite3.Connection, event_id: int) -> Event | None:
 def list_events(conn: sqlite3.Connection) -> list[Event]:
     rows = conn.execute(
         "SELECT "
-        + _COLUMNS  # noqa: S608
+        + EVENT_COLUMNS  # noqa: S608
         + " FROM events WHERE deleted = 0 ORDER BY starts_at, id"
     )
     return [event_from_row(row) for row in rows]
@@ -110,7 +143,7 @@ def update_event(
     row = conn.execute(
         "UPDATE events SET title = ?, starts_at = ?, ends_at = ?, remind_minutes = ?, "
         "updated_at = ?, version = version + 1 WHERE id = ? AND deleted = 0 RETURNING "
-        + _COLUMNS,  # noqa: S608
+        + EVENT_COLUMNS,  # noqa: S608
         (*_values(data), utc_text(now), event_id),
     ).fetchone()
     return None if row is None else event_from_row(row)

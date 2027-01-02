@@ -3,7 +3,7 @@
 import sqlite3
 from datetime import datetime
 
-from grovelet.events import Event, event_from_row, utc_text
+from grovelet.events import EVENT_COLUMNS, Event, event_from_row, utc_text
 
 
 def events_in_window(
@@ -16,9 +16,8 @@ def events_in_window(
         raise ValueError("window end must follow start")
 
     rows = conn.execute(
-        """
-        SELECT id, title, starts_at, ends_at, remind_minutes, version,
-               created_at, updated_at
+        f"""
+        SELECT {EVENT_COLUMNS}
         FROM events
         WHERE deleted = 0 AND starts_at < ?
           AND (
@@ -26,7 +25,7 @@ def events_in_window(
             OR ends_at > ?
           )
         ORDER BY starts_at, id
-        """,
+        """,  # noqa: S608
         (end_text, start_text, start_text),
     )
     return [event_from_row(row) for row in rows]

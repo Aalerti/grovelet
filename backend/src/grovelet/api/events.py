@@ -1,9 +1,12 @@
-"""Calendar events over HTTP: CRUD, time windows and .ics export."""
+"""Calendar events over HTTP: CRUD, time windows, .ics export and import."""
 
+from collections import Counter
+from dataclasses import replace as replace_fields
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import AwareDatetime, BaseModel, Field
 
 from grovelet.api.deps import ConnDep, ServicesDep
@@ -15,10 +18,12 @@ from grovelet.events import (
     create_event,
     delete_event,
     get_event,
+    get_event_by_uid,
     list_events,
+    put_event,
     update_event,
 )
-from grovelet.ical import export_calendar
+from grovelet.ical import export_calendar, parse_calendar
 
 router = APIRouter(tags=["events"])
 
@@ -45,6 +50,7 @@ class EventBody(BaseModel):
 
 class EventOut(BaseModel):
     id: int
+    uid: str
     title: str
     starts_at: datetime
     ends_at: datetime | None
@@ -57,6 +63,7 @@ class EventOut(BaseModel):
     def of(cls, event: Event) -> "EventOut":
         return cls(
             id=event.id,
+            uid=event.uid,
             title=event.data.title,
             starts_at=event.data.starts_at,
             ends_at=event.data.ends_at,
@@ -97,10 +104,56 @@ def read_window(
 @router.get("/events.ics", response_class=Response)
 def export_ics(conn: ConnDep) -> Response:
     return Response(
-        export_calendar(list_events(conn), uid_namespace="grovelet"),
+        export_calendar(list_events(conn)),
         media_type="text/calendar; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="grovelet.ics"'},
     )
+
+
+class SkippedOut(BaseModel):
+    title: str
+    reason: str
+
+
+class ImportOut(BaseModel):
+    created: int
+    updated: int
+    unchanged: int
+    skipped: list[SkippedOut]
+
+
+@router.post("/events.ics")
+async def import_ics(
+    request: Request, services: ServicesDep, conn: ConnDep
+) -> ImportOut:
+    """The request body is the file. Importing it again changes nothing."""
+    raw = await request.body()
+
+    def store() -> ImportOut:
+        try:
+            events, skipped = parse_calendar(raw, services.settings.tz)
+        except ValueError as exc:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)
+            ) from exc
+        results: Counter[str] = Counter()
+        with transaction(conn):
+            for item in events:
+                data = item.data
+                known = get_event_by_uid(conn, item.uid)
+                if known is not None:  # the file knows nothing about our reminders
+                    data = replace_fields(
+                        data, remind_minutes=known.data.remind_minutes
+                    )
+                results[put_event(conn, item.uid, data, services.clock())] += 1
+        return ImportOut(
+            created=results["created"],
+            updated=results["updated"],
+            unchanged=results["unchanged"],
+            skipped=[SkippedOut(**vars(item)) for item in skipped],
+        )
+
+    return await run_in_threadpool(store)
 
 
 @router.get("/events/{event_id}")
