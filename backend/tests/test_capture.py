@@ -62,3 +62,24 @@ def test_relative_time_counts_elapsed_hours_over_a_clock_change() -> None:
     assert result.starts_at is not None
     elapsed = result.starts_at.astimezone(UTC) - now.astimezone(UTC)
     assert elapsed == timedelta(hours=2)
+
+
+def test_preview_understands_but_saves_nothing(
+    client: TestClient, conn: sqlite3.Connection
+) -> None:
+    url = f"{URL}/preview"
+
+    clear = client.post(url, json={"text": "завтра в 15 стоматолог"}).json()
+    vague = client.post(url, json={"text": "завтра купить билеты"}).json()
+    nothing = client.post(url, json={"text": "индекс"}).json()
+
+    assert clear == {
+        "title": "стоматолог",
+        "starts_at": "2026-12-06T12:00:00Z",
+        "reason": "",
+        "certain": True,
+    }
+    assert (vague["certain"], vague["title"]) == (False, "купить билеты")
+    assert vague["starts_at"] == "2026-12-06T09:00:00+03:00"
+    assert nothing["starts_at"] is None
+    assert list_events(conn) == []

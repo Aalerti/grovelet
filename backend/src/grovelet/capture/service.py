@@ -21,10 +21,8 @@ class Draft:
     reason: str
 
 
-def capture_phrase(
-    conn: sqlite3.Connection, text: str, now: datetime, home: ZoneInfo
-) -> Event | Draft:
-    """Save the event only when nothing had to be guessed."""
+def read_phrase(text: str, now: datetime, home: ZoneInfo) -> EventInput | Draft:
+    """Understand a phrase without saving anything."""
     try:
         parsed = parse_phrase(text, now.astimezone(home))
     except OverflowError:
@@ -35,4 +33,12 @@ def capture_phrase(
         return Draft("", parsed.starts_at, "no title found")
     if parsed.needs_confirmation:
         return Draft(parsed.title, parsed.starts_at, parsed.reason)
-    return create_event(conn, EventInput(parsed.title, parsed.starts_at), now)
+    return EventInput(parsed.title, parsed.starts_at)
+
+
+def capture_phrase(
+    conn: sqlite3.Connection, text: str, now: datetime, home: ZoneInfo
+) -> Event | Draft:
+    """Save the event only when nothing had to be guessed."""
+    result = read_phrase(text, now, home)
+    return result if isinstance(result, Draft) else create_event(conn, result, now)
