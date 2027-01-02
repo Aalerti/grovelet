@@ -21,6 +21,8 @@ from grovelet.attachments import AttachmentStore
 from grovelet.auth import bearer_guard
 from grovelet.config import Settings, load_settings
 from grovelet.db import connect, init_db, rebuild_index
+from grovelet.notifications import Channel
+from grovelet.scheduler import Heartbeat
 from grovelet.vault import Vault
 
 # Enough for the longest note; uploads raise the limit for their own route.
@@ -43,7 +45,15 @@ def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> Fast
             attachments=AttachmentStore(vault.root),
             clock=clock,
         )
-        yield
+        channels: dict[str, Channel] = {}
+        heartbeat = Heartbeat(config, channels, clock)
+        if config.scheduler_enabled:
+            heartbeat.start()
+        try:
+            yield
+        finally:
+            if config.scheduler_enabled:
+                heartbeat.stop()
 
     app = FastAPI(
         title="Grovelet",
