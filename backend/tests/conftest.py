@@ -12,6 +12,8 @@ from fastapi.testclient import TestClient
 from grovelet.config import Settings
 from grovelet.db import connect, init_db
 from grovelet.main import create_app
+from grovelet.scheduler import Heartbeat
+from grovelet.telegram.channel import TelegramChannel
 from grovelet.telegram.poller import Poller
 from grovelet.vault import Vault
 from tests.telegram_fake import OWNER, FakeTelegram
@@ -86,3 +88,15 @@ def poller(
     clock: FakeClock,
 ) -> Poller:
     return Poller(settings, vault, telegram.client, clock)
+
+
+@pytest.fixture
+def telegram_heartbeat(
+    settings: Settings,
+    conn: sqlite3.Connection,
+    telegram: FakeTelegram,
+    clock: FakeClock,
+) -> Heartbeat:
+    """A tick that delivers to the fake Telegram."""
+    channel = TelegramChannel(telegram.client, OWNER)
+    return Heartbeat(settings, {"telegram": channel}, clock)

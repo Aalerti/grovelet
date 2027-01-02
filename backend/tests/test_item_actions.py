@@ -3,39 +3,29 @@ from datetime import timedelta
 
 import pytest
 
-from grovelet.config import Settings
 from grovelet.events import EventInput, create_event, get_event
 from grovelet.reminders import ReminderInput, create_reminder, get_reminder
 from grovelet.scheduler import Heartbeat
-from grovelet.telegram.channel import TelegramChannel
 from grovelet.telegram.poller import Poller
 from tests.conftest import FakeClock
-from tests.telegram_fake import OWNER, FakeTelegram
+from tests.telegram_fake import FakeTelegram
 
 HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
 
 
 @pytest.fixture
-def heartbeat(
-    settings: Settings, telegram: FakeTelegram, clock: FakeClock
-) -> Heartbeat:
-    channel = TelegramChannel(telegram.client, OWNER)
-    return Heartbeat(settings, {"telegram": channel}, clock)
-
-
-@pytest.fixture
 def event_id(
     conn: sqlite3.Connection,
     clock: FakeClock,
-    heartbeat: Heartbeat,
+    telegram_heartbeat: Heartbeat,
 ) -> int:
     """An event at 14:00-15:00 whose reminder has just been sent."""
     start = clock() + HOUR
     with conn:
         event = create_event(conn, EventInput("Врач", start, start + HOUR), clock())
     clock.advance(HOUR - timedelta(minutes=15))
-    heartbeat.tick()
+    telegram_heartbeat.tick()
     return event.id
 
 
@@ -79,7 +69,7 @@ def test_move_keeps_duration_and_reminds_again(
     event_id: int,
     poller: Poller,
     telegram: FakeTelegram,
-    heartbeat: Heartbeat,
+    telegram_heartbeat: Heartbeat,
     conn: sqlite3.Connection,
     clock: FakeClock,
 ) -> None:
@@ -99,7 +89,7 @@ def test_move_keeps_duration_and_reminds_again(
     assert telegram.texts[-1].endswith("Время уже изменилось: завтра в 14:00.")
 
     clock.advance(DAY)
-    heartbeat.tick()
+    telegram_heartbeat.tick()
     assert telegram.texts[-1] == "Врач\nСегодня в 14:00"
 
 
@@ -119,13 +109,13 @@ def test_late_answer_offers_only_future_times(
 def test_reminder_buttons(
     poller: Poller,
     telegram: FakeTelegram,
-    heartbeat: Heartbeat,
+    telegram_heartbeat: Heartbeat,
     conn: sqlite3.Connection,
     clock: FakeClock,
 ) -> None:
     with conn:
         reminder = create_reminder(conn, ReminderInput("дуб", clock()), clock())
-    heartbeat.tick()
+    telegram_heartbeat.tick()
     done = telegram.actions[0]
     press(poller, telegram, 1)
     assert press(poller, telegram, 0) == "Перенёс на сегодня в 14:00."

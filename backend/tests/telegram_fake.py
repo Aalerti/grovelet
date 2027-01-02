@@ -14,6 +14,7 @@ OWNER = 42
 class FakeTelegram:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.last_message_id = 0
         self.updates: list[dict[str, Any]] = []
         self.failure: httpx.Response | Exception | None = None
         self.client = TelegramClient(
@@ -29,7 +30,8 @@ class FakeTelegram:
             return self.failure
         result: Any = True
         if method == "sendMessage":
-            result = {"message_id": 100 + len(self.calls)}
+            self.last_message_id = 100 + len(self.calls)
+            result = {"message_id": self.last_message_id}
         if method == "getUpdates":
             offset = json.loads(request.content)["offset"]
             result = [item for item in self.updates if item["update_id"] >= offset]
@@ -45,6 +47,10 @@ class FakeTelegram:
             message={"from": {"id": sender}, "chat": {"id": sender}, "text": text}
             | extra
         )
+
+    def reply(self, text: str) -> None:
+        """Answer the last message of the bot with a Telegram reply."""
+        self.write(text, reply_to_message={"message_id": self.last_message_id})
 
     def press(self, action: str, sender: int = OWNER) -> None:
         """Queue a press of an inline button."""
