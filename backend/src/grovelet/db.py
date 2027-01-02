@@ -75,6 +75,19 @@ MIGRATIONS: tuple[str, ...] = (
         PRIMARY KEY (event_id, note_path)
     );
     """,
+    """
+    CREATE TABLE reminders (
+        id INTEGER PRIMARY KEY,
+        uid TEXT NOT NULL UNIQUE,
+        text TEXT NOT NULL,
+        due_at TEXT NOT NULL,
+        done INTEGER NOT NULL DEFAULT 0,
+        version INTEGER NOT NULL DEFAULT 1,
+        deleted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    );
+    """,
 )
 
 WIKI_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
