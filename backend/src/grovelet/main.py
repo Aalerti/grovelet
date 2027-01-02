@@ -15,6 +15,7 @@ from grovelet.api import (
     reminders,
     search,
     status,
+    sync,
 )
 from grovelet.api.deps import Clock, Services, utc_now
 from grovelet.attachments import AttachmentStore
@@ -96,6 +97,7 @@ def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> Fast
         notes,
         attachments,
         search,
+        sync,
     ):
         private.include_router(module.router)
     app.include_router(private)
