@@ -1,0 +1,63 @@
+name: App
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/app.yml"]
+  pull_request:
+    paths: ["app/**", ".github/workflows/app.yml"]
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: linux, path: build/linux/x64/release/bundle }
+          - { os: windows-latest, target: windows, path: build/windows/x64/runner/Release }
+          - { os: macos-latest, target: macos, path: build/macos/Build/Products/Release/grovelet.app }
+          - { os: ubuntu-latest, target: apk, path: build/app/outputs/flutter-apk/app-release.apk }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+      - if: matrix.target == 'apk'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: flutter build ${{ matrix.target }} --release
+      # A plain upload loses the executable bits that Linux and macOS need.
+      - shell: bash
+        run: tar -czf "$RUNNER_TEMP/grovelet-${{ matrix.target }}.tar.gz" -C "$(dirname "${{ matrix.path }}")" "$(basename "${{ matrix.path }}")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grovelet-${{ matrix.target }}
+          path: ${{ runner.temp }}/grovelet-${{ matrix.target }}.tar.gz
+          retention-days: 30
