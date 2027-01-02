@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from grovelet.buttons import item_buttons
 from grovelet.config import Settings
 from grovelet.cron_rules import CronSchedule, list_rules
 from grovelet.day_summary import day_bounds, day_summary
@@ -80,7 +81,8 @@ def collect_events(conn: sqlite3.Connection, now: datetime, home: ZoneInfo) -> N
     rows = conn.execute(
         # starts_at > updated_at: an event entered after the fact needs no reminder.
         "SELECT " + EVENT_COLUMNS + " FROM events "  # noqa: S608
-        "WHERE deleted = 0 AND starts_at > ? AND starts_at > updated_at",
+        "WHERE deleted = 0 AND done = 0 "
+        "AND starts_at > ? AND starts_at > updated_at",
         (utc_text(now - CATCH_UP),),
     ).fetchall()
     for event in map(event_from_row, rows):
@@ -98,6 +100,7 @@ def collect_events(conn: sqlite3.Connection, now: datetime, home: ZoneInfo) -> N
                 due_at=due_at,
                 expires_at=due_at + CATCH_UP,
                 event_id=event.id,
+                buttons=item_buttons("event", event.id, event.data.starts_at),
             ),
             now,
         )
@@ -120,6 +123,7 @@ def collect_reminders(conn: sqlite3.Connection, now: datetime) -> None:
                 due_at=due_at,
                 expires_at=due_at + CATCH_UP,
                 reminder_id=reminder.id,
+                buttons=item_buttons("reminder", reminder.id, due_at),
             ),
             now,
         )

@@ -23,6 +23,7 @@ class EventInput:
     starts_at: datetime
     ends_at: datetime | None = None
     remind_minutes: int = 15
+    done: bool = False
 
     def __post_init__(self) -> None:
         title = self.title.strip()
@@ -50,7 +51,7 @@ class Event:
 
 
 EVENT_COLUMNS = (
-    "id, uid, title, starts_at, ends_at, remind_minutes, version, "
+    "id, uid, title, starts_at, ends_at, remind_minutes, done, version, "
     "created_at, updated_at"
 )
 
@@ -65,6 +66,7 @@ def event_from_row(row: sqlite3.Row) -> Event:
             starts_at=datetime.fromisoformat(row["starts_at"]),
             ends_at=datetime.fromisoformat(end) if end is not None else None,
             remind_minutes=int(row["remind_minutes"]),
+            done=bool(row["done"]),
         ),
         version=int(row["version"]),
         created_at=as_utc(datetime.fromisoformat(row["created_at"])),
@@ -72,12 +74,13 @@ def event_from_row(row: sqlite3.Row) -> Event:
     )
 
 
-def _values(data: EventInput) -> tuple[str, str, str | None, int]:
+def _values(data: EventInput) -> tuple[str, str, str | None, int, bool]:
     return (
         data.title,
         utc_text(data.starts_at),
         utc_text(data.ends_at) if data.ends_at is not None else None,
         data.remind_minutes,
+        data.done,
     )
 
 
@@ -87,8 +90,9 @@ def create_event(
     stamp = utc_text(now)
     row = conn.execute(
         "INSERT INTO events"
-        "(uid, title, starts_at, ends_at, remind_minutes, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING " + EVENT_COLUMNS,  # noqa: S608
+        "(uid, title, starts_at, ends_at, remind_minutes, done, "
+        "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING "
+        + EVENT_COLUMNS,  # noqa: S608
         (uid or uuid4().hex, *_values(data), stamp, stamp),
     ).fetchone()
     return event_from_row(row)
@@ -111,7 +115,7 @@ def put_event(
         return "unchanged"
     cursor = conn.execute(
         "UPDATE events SET title = ?, starts_at = ?, ends_at = ?, remind_minutes = ?, "
-        "updated_at = ?, version = version + 1, deleted = 0 WHERE uid = ?",
+        "done = ?, updated_at = ?, version = version + 1, deleted = 0 WHERE uid = ?",
         (*_values(data), utc_text(now), uid),
     )
     if cursor.rowcount == 1:
@@ -142,8 +146,8 @@ def update_event(
 ) -> Event | None:
     row = conn.execute(
         "UPDATE events SET title = ?, starts_at = ?, ends_at = ?, remind_minutes = ?, "
-        "updated_at = ?, version = version + 1 WHERE id = ? AND deleted = 0 RETURNING "
-        + EVENT_COLUMNS,  # noqa: S608
+        "done = ?, updated_at = ?, version = version + 1 "
+        "WHERE id = ? AND deleted = 0 RETURNING " + EVENT_COLUMNS,  # noqa: S608
         (*_values(data), utc_text(now), event_id),
     ).fetchone()
     return None if row is None else event_from_row(row)

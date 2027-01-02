@@ -15,7 +15,11 @@ def test_channel_sends_plain_text_to_the_owner() -> None:
     message_id = channel.send(Notification(1, "cron", "<b>дуб</b> *", None, None))
 
     assert message_id == "101"
-    expected = {"chat_id": OWNER, "text": "<b>дуб</b> *"}
+    expected = {
+        "chat_id": OWNER,
+        "text": "<b>дуб</b> *",
+        "reply_markup": {"inline_keyboard": []},
+    }
     assert telegram.calls == [("sendMessage", expected)]
 
 
