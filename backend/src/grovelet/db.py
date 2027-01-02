@@ -62,6 +62,12 @@ MIGRATIONS: tuple[str, ...] = (
         created_at TEXT NOT NULL
     );
     """,
+    # A global ID: survives .ics round trips, later lets offline clients name events.
+    """
+    ALTER TABLE events ADD COLUMN uid TEXT NOT NULL DEFAULT '';
+    UPDATE events SET uid = lower(hex(randomblob(16)));
+    CREATE UNIQUE INDEX events_uid ON events (uid);
+    """,
 )
 
 WIKI_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")

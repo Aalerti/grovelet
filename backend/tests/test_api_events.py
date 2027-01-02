@@ -71,3 +71,23 @@ def test_ics_download(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.headers["content-type"] == "text/calendar; charset=utf-8"
     assert "SUMMARY:Стоматолог" in response.content.decode()
+
+
+def test_ics_import_is_repeatable(client: TestClient) -> None:
+    url = "/api/v1/events.ics"
+    event = client.post(URL, json={**BODY, "remind_minutes": 60}).json()
+    exported = client.get(url).content
+
+    def upload(raw: bytes) -> list[int]:
+        result = client.post(url, content=raw).json()
+        return [result["created"], result["updated"], result["unchanged"]]
+
+    assert upload(exported) == [0, 0, 1]
+    assert upload(exported.replace("Стоматолог".encode(), b"Dentist")) == [0, 1, 0]
+    changed = client.get(f"{URL}/{event['id']}").json()
+    assert changed["title"] == "Dentist"
+    assert changed["remind_minutes"] == 60
+
+    client.delete(f"{URL}/{event['id']}")
+    assert upload(exported) == [0, 1, 0]  # importing the file brings it back
+    assert client.post(url, content=b"hello").status_code == 422
