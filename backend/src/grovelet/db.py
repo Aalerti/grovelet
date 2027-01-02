@@ -51,7 +51,18 @@ CREATE TABLE IF NOT EXISTS events (
 
 # Applied in order, exactly once. PRAGMA user_version stores how many have run.
 # Never edit a released entry: append a new one instead.
-MIGRATIONS: tuple[str, ...] = (SCHEMA,)
+MIGRATIONS: tuple[str, ...] = (
+    SCHEMA,
+    """
+    CREATE TABLE attachments (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        media_type TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+    );
+    """,
+)
 
 WIKI_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
 TAG = re.compile(r"(?:^|\s)#([\w/-]+)")
