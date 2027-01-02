@@ -22,10 +22,21 @@ def test_list_notes_sorted_tree(tmp_path: Path) -> None:
     assert vault.list_notes() == ["a.md", "a/inner.md", "b.md"]
 
 
+def test_duplicate_name_without_overwrite_keeps_original(tmp_path: Path) -> None:
+    vault = Vault(tmp_path / "vault")
+    vault.write_note("note.md", "old")
+
+    with pytest.raises(VaultError, match="note already exists"):
+        vault.write_note("note.md", "new")
+
+    assert vault.read_note("note.md") == "old"
+    assert list(vault.root.glob("*.tmp")) == []
+
+
 def test_overwrite_replaces_content(tmp_path: Path) -> None:
     vault = Vault(tmp_path / "vault")
     vault.write_note("note.md", "old")
-    vault.write_note("note.md", "new")
+    vault.write_note("note.md", "new", overwrite=True)
 
     assert vault.read_note("note.md") == "new"
     assert list((tmp_path / "vault").glob("*.tmp")) == []
@@ -72,4 +83,4 @@ def test_roundtrip_preserves_markdown_whitespace(tmp_path: Path) -> None:
     content = "\n# Grovelet\n\nТекст заметки.  \n\n"
     vault.write_note("note.md", content)
 
-    assert vault.read_note("note.md").strip() == content.strip()
+    assert vault.read_note("note.md") == content
