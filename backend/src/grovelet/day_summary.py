@@ -1,4 +1,4 @@
-"""The morning message with the plan of the day: a template, no AI (B2, D4)."""
+"""Texts of the daily messages: templates, no AI (B2, C5, D4)."""
 
 import sqlite3
 from datetime import date, datetime, time, timedelta
@@ -70,3 +70,12 @@ def day_summary(conn: sqlite3.Connection, day: date, home: ZoneInfo) -> str:
     if reminders:
         parts.append("Напоминания:\n" + "\n".join(reminders))
     return "\n\n".join(parts)
+
+
+def morning_question(conn: sqlite3.Connection, day: date, home: ZoneInfo) -> str:
+    """Scenario 2 of decision C5."""
+    return (
+        "Что сегодня главное?\n"
+        "Ответь на это сообщение, каждое дело с новой строки. "
+        "Я запишу приоритеты в дневную заметку."
+    )

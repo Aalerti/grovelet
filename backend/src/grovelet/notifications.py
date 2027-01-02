@@ -19,7 +19,7 @@ from grovelet.events import utc_text
 logger = logging.getLogger(__name__)
 
 # These ask something: the channel invites the owner to write an answer.
-QUESTIONS = frozenset({"event_outcome"})
+QUESTIONS = frozenset({"event_outcome", "morning_plan"})
 
 
 @dataclass(frozen=True)

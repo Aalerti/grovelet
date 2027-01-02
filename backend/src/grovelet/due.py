@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from grovelet.buttons import item_buttons
 from grovelet.config import Settings
 from grovelet.cron_rules import CronSchedule, list_rules
-from grovelet.day_summary import day_bounds, day_summary
+from grovelet.day_summary import day_bounds, day_summary, morning_question
 from grovelet.events import EVENT_COLUMNS, event_from_row, utc_text
 from grovelet.notifications import NewNotification, enqueue, is_queued
 from grovelet.reminders import REMINDER_COLUMNS, reminder_from_row
@@ -34,7 +34,10 @@ class DailyMessage:
 
 
 def daily_messages(settings: Settings) -> list[DailyMessage]:
-    return [DailyMessage("summary", settings.summary_time, day_summary)]
+    return [
+        DailyMessage("summary", settings.summary_time, day_summary),
+        DailyMessage("morning_plan", settings.morning_plan_time, morning_question),
+    ]
 
 
 def collect_due(conn: sqlite3.Connection, now: datetime, settings: Settings) -> None:
