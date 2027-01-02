@@ -25,6 +25,7 @@ from grovelet.notifications import Channel
 from grovelet.scheduler import Heartbeat
 from grovelet.telegram.channel import TelegramChannel
 from grovelet.telegram.client import open_telegram
+from grovelet.telegram.poller import Poller
 from grovelet.vault import Vault
 
 # Enough for the longest note; uploads raise the limit for their own route.
@@ -52,12 +53,17 @@ def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> Fast
         if telegram is not None and config.telegram_chat_id is not None:
             channels["telegram"] = TelegramChannel(telegram, config.telegram_chat_id)
         heartbeat = Heartbeat(config, channels, clock)
+        poller = Poller(config, vault, telegram, clock) if telegram else None
         if config.scheduler_enabled:
             heartbeat.start()
+            if poller is not None:
+                poller.start()
         try:
             yield
         finally:
             if config.scheduler_enabled:
+                if poller is not None:
+                    poller.stop()
                 heartbeat.stop()
             if telegram is not None:
                 telegram.close()

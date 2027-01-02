@@ -131,6 +131,17 @@ MIGRATIONS: tuple[str, ...] = (
         PRIMARY KEY (notification_id, device_id)
     );
     """,
+    """
+    CREATE TABLE bot_state (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+    CREATE TABLE capture_drafts (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        starts_at TEXT NOT NULL
+    );
+    """,
 )
 
 WIKI_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
