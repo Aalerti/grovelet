@@ -44,6 +44,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
         db_path=tmp_path / "grovelet.db",
         home_timezone="Europe/Moscow",
         api_token=TOKEN,
+        scheduler_enabled=False,
     )
 
 

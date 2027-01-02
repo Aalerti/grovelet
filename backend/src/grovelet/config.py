@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     home_timezone: str = "Europe/Moscow"
     # With an empty token the private API answers 503 instead of opening up.
     api_token: str = ""
+    # Off in tests and whenever a second process serves the same database.
+    scheduler_enabled: bool = True
     http_proxy: str | None = None
     no_proxy: str = "127.0.0.1,localhost"
 
