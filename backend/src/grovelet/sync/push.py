@@ -2,17 +2,20 @@
 
 import json
 import sqlite3
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
 from grovelet.db import transaction
 from grovelet.events import delete_event, get_event_by_uid, put_event
 from grovelet.reminders import delete_reminder, get_reminder_by_uid, put_reminder
-from grovelet.schemas import EventBody, ReminderBody
+from grovelet.schemas import EventBody, NoteText, ReminderBody
 from grovelet.sync.log import Entity, find_change
+from grovelet.sync.note_push import push_note, push_note_deletion
+from grovelet.vault import Vault, VaultError
 
 
 @dataclass(frozen=True)
@@ -27,13 +30,18 @@ class Operation:
 
 @dataclass(frozen=True)
 class Result:
-    status: Literal["applied", "rejected"]
+    status: Literal["applied", "kept", "rejected"]
     seq: int | None = None
+    conflict_copy: str | None = None
     error: str | None = None
 
 
 def apply_operation(
-    conn: sqlite3.Connection, operation: Operation, now: datetime
+    conn: sqlite3.Connection,
+    vault: Vault,
+    operation: Operation,
+    now: datetime,
+    home: ZoneInfo,
 ) -> Result:
     """Apply once. The effect and the remembered answer commit together."""
     with transaction(conn):
@@ -43,14 +51,19 @@ def apply_operation(
         if known is not None:
             return Result(**json.loads(known[0]))
         try:
-            _apply(conn, operation, now)
+            if operation.entity == "note":
+                result = _apply_to_note(conn, vault, operation, now, home)
+            else:
+                _apply(conn, operation, now)
+                result = Result("applied")
         except ValidationError as exc:
             result = Result("rejected", error=_first_problem(exc))
-        except ValueError as exc:
+        except (ValueError, VaultError) as exc:
             result = Result("rejected", error=str(exc))
         else:
             change = find_change(conn, operation.entity, operation.id)
-            result = Result("applied", change.seq if change is not None else None)
+            if change is not None:
+                result = replace(result, seq=change.seq)
         conn.execute(
             "INSERT INTO sync_operations (op_id, result) VALUES (?, ?)",
             (operation.op_id, json.dumps(asdict(result))),
@@ -74,6 +87,30 @@ def _apply(conn: sqlite3.Connection, operation: Operation, now: datetime) -> Non
             delete_reminder(conn, reminder.id, now)
     else:
         raise ValueError(f"{operation.entity} cannot be changed through sync")
+
+
+def _apply_to_note(
+    conn: sqlite3.Connection,
+    vault: Vault,
+    operation: Operation,
+    now: datetime,
+    home: ZoneInfo,
+) -> Result:
+    if operation.action == "delete":
+        deleted = push_note_deletion(
+            conn, vault, operation.id, base_seq=operation.base_seq
+        )
+        return Result("applied" if deleted else "kept")
+    copy = push_note(
+        conn,
+        vault,
+        operation.id,
+        NoteText.model_validate(operation.data).content,
+        base_seq=operation.base_seq,
+        now=now,
+        home=home,
+    )
+    return Result("applied", conflict_copy=copy)
 
 
 def _first_problem(exc: ValidationError) -> str:

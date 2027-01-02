@@ -12,7 +12,7 @@ from pathlib import Path
 
 # Windows cannot store these, and the desktop mirror (stage 6) must work there.
 _UNPORTABLE = re.compile(r'[\x00-\x1f<>:"|?*\\]|[ .]$')
-_MAX_NAME_BYTES = 200
+MAX_NAME_BYTES = 200
 _MAX_PATH_BYTES = 1000
 
 
@@ -107,7 +107,7 @@ class Vault:
             "\0" in rel
             or len(rel.encode("utf-8", "replace")) > _MAX_PATH_BYTES
             or any(
-                len(part.encode("utf-8", "replace")) > _MAX_NAME_BYTES
+                len(part.encode("utf-8", "replace")) > MAX_NAME_BYTES
                 for part in rel.split("/")
             )
         ):

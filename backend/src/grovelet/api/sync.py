@@ -60,7 +60,7 @@ def read_changes(
 
 class OperationIn(BaseModel):
     op_id: UUID
-    entity: Literal["event", "reminder"]
+    entity: Literal["event", "reminder", "note"]
     id: str = Field(min_length=1, max_length=1000)
     action: Literal["put", "delete"]
     base_seq: int | None = None
@@ -83,8 +83,9 @@ class OperationsIn(BaseModel):
 
 class ResultOut(BaseModel):
     op_id: UUID
-    status: Literal["applied", "rejected"]
+    status: Literal["applied", "kept", "rejected"]
     seq: int | None
+    conflict_copy: str | None
     error: str | None
 
 
@@ -98,6 +99,8 @@ def apply_operations(
     results = []
     for item in body.operations:
         operation = Operation(**{**dict(item), "op_id": item.op_id.hex})
-        result = apply_operation(conn, operation, services.clock())
+        result = apply_operation(
+            conn, services.vault, operation, services.clock(), services.settings.tz
+        )
         results.append(ResultOut(op_id=item.op_id, **vars(result)))
     return results

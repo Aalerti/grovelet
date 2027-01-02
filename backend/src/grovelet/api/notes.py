@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from grovelet.api.deps import ConnDep, ServicesDep
 from grovelet.db import transaction
@@ -20,11 +20,10 @@ from grovelet.notes import (
     move_note,
     save_note,
 )
+from grovelet.schemas import NoteText
 from grovelet.vault import NoteExists, NoteNotFound, VaultError
 
 router = APIRouter(tags=["notes"])
-
-MAX_NOTE_CHARS = 2_000_000
 
 
 class NoteInfoOut(BaseModel):
@@ -46,8 +45,7 @@ class NoteOut(NoteInfoOut):
         return cls(**vars(note.info), content=note.content)
 
 
-class NoteBody(BaseModel):
-    content: str = Field(max_length=MAX_NOTE_CHARS)
+class NoteBody(NoteText):
     base_hash: str | None = None
 
 
