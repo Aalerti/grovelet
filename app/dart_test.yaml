@@ -1,0 +1,4 @@
+tags:
+  # Needs a running backend: GROVELET_URL and GROVELET_TOKEN.
+  server:
+    timeout: 2m
