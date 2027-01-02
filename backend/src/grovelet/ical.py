@@ -10,6 +10,7 @@ from icalendar import Calendar, Component
 from grovelet.events import Event, EventInput, as_utc
 
 UNTITLED = "Без названия"
+MAX_UID_CHARS = 1000  # sync accepts IDs up to this length
 
 
 def _text(value: str) -> str:
@@ -104,6 +105,8 @@ def _read_event(component: Component, title: str, home: ZoneInfo) -> ImportedEve
     uid = str(component.get("UID", "")).strip()
     if not uid:
         raise ValueError("the event has no UID")
+    if len(uid) > MAX_UID_CHARS:
+        raise ValueError("the event UID is too long")
     if "DTSTART" not in component:
         raise ValueError("the event has no start")
 

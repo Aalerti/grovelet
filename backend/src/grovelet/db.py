@@ -190,6 +190,13 @@ MIGRATIONS: tuple[str, ...] = (
         VALUES ('attachment', NEW.id, 0);
     END;
     """,
+    """
+    -- Results of client operations: a repeated operation gets the same answer.
+    CREATE TABLE sync_operations (
+        op_id TEXT PRIMARY KEY,
+        result TEXT NOT NULL
+    );
+    """,
 )
 
 WIKI_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")

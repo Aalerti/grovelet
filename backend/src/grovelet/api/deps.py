@@ -2,12 +2,12 @@
 
 import sqlite3
 from collections.abc import Callable, Iterator
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request, status
 
 from grovelet.attachments import AttachmentStore
 from grovelet.config import Settings
@@ -42,6 +42,15 @@ ServicesDep = Annotated[Services, Depends(get_services)]
 def get_conn(services: ServicesDep) -> Iterator[sqlite3.Connection]:
     with closing(connect(services.settings.db_path)) as conn:
         yield conn
+
+
+@contextmanager
+def input_errors() -> Iterator[None]:
+    """Report domain validation errors as 422, like Pydantic does."""
+    try:
+        yield
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
 
 ConnDep = Annotated[sqlite3.Connection, Depends(get_conn)]

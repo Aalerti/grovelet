@@ -65,6 +65,22 @@ def create_reminder(
     return reminder_from_row(row)
 
 
+def put_reminder(
+    conn: sqlite3.Connection, uid: str, data: ReminderInput, now: datetime
+) -> None:
+    """Make the reminder with this uid look like `data`, reviving a deleted one."""
+    current = get_reminder_by_uid(conn, uid)
+    if current is not None and current.data == data:
+        return
+    cursor = conn.execute(
+        "UPDATE reminders SET text = ?, due_at = ?, done = ?, updated_at = ?, "
+        "version = version + 1, deleted = 0 WHERE uid = ?",
+        (data.text, utc_text(data.due_at), data.done, utc_text(now), uid),
+    )
+    if cursor.rowcount == 0:
+        create_reminder(conn, data, now, uid)
+
+
 def get_reminder(conn: sqlite3.Connection, reminder_id: int) -> Reminder | None:
     row = conn.execute(
         "SELECT " + REMINDER_COLUMNS + " FROM reminders WHERE id = ? AND deleted = 0",  # noqa: S608
