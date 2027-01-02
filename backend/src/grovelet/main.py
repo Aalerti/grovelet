@@ -4,13 +4,16 @@ from contextlib import asynccontextmanager, closing
 from fastapi import APIRouter, Depends, FastAPI
 
 from grovelet import __version__
-from grovelet.api import events, notes, search, status
+from grovelet.api import attachments, events, notes, search, status
 from grovelet.api.deps import Clock, Services, utc_now
 from grovelet.attachments import AttachmentStore
 from grovelet.auth import bearer_guard
 from grovelet.config import Settings, load_settings
 from grovelet.db import connect, init_db, rebuild_index
 from grovelet.vault import Vault
+
+# Enough for the longest note; uploads raise the limit for their own route.
+MAX_BODY_BYTES = 10 * 1024 * 1024
 
 
 def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> FastAPI:
@@ -31,7 +34,12 @@ def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> Fast
         )
         yield
 
-    app = FastAPI(title="Grovelet", version=__version__, lifespan=lifespan)
+    app = FastAPI(
+        title="Grovelet",
+        version=__version__,
+        lifespan=lifespan,
+        max_body_size=MAX_BODY_BYTES,
+    )
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
@@ -40,7 +48,7 @@ def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> Fast
     private = APIRouter(
         prefix="/api/v1", dependencies=[Depends(bearer_guard(config.api_token))]
     )
-    for module in (status, events, notes, search):
+    for module in (status, events, notes, attachments, search):
         private.include_router(module.router)
     app.include_router(private)
 
