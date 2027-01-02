@@ -1,14 +1,47 @@
-from fastapi import FastAPI
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, closing
+
+from fastapi import APIRouter, Depends, FastAPI
 
 from grovelet import __version__
+from grovelet.api import status
+from grovelet.api.deps import Clock, Services, utc_now
+from grovelet.attachments import AttachmentStore
+from grovelet.auth import bearer_guard
+from grovelet.config import Settings, load_settings
+from grovelet.db import connect, init_db, rebuild_index
+from grovelet.vault import Vault
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(title="Grovelet", version=__version__)
+def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> FastAPI:
+    config = settings if settings is not None else load_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Disk is touched here, not at import time.
+        vault = Vault(config.vault_dir)
+        with closing(connect(config.db_path)) as conn:
+            init_db(conn)
+            rebuild_index(conn, vault)
+        app.state.services = Services(
+            settings=config,
+            vault=vault,
+            attachments=AttachmentStore(vault.root),
+            clock=clock,
+        )
+        yield
+
+    app = FastAPI(title="Grovelet", version=__version__, lifespan=lifespan)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
+
+    private = APIRouter(
+        prefix="/api/v1", dependencies=[Depends(bearer_guard(config.api_token))]
+    )
+    private.include_router(status.router)
+    app.include_router(private)
 
     return app
 
