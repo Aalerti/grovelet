@@ -46,7 +46,9 @@ class Event:
     updated_at: datetime
 
 
-_COLUMNS = "id, title, starts_at, ends_at, remind_minutes, version, created_at, updated_at"
+_COLUMNS = (
+    "id, title, starts_at, ends_at, remind_minutes, version, created_at, updated_at"
+)
 
 
 def event_from_row(row: sqlite3.Row) -> Event:
@@ -97,7 +99,8 @@ def update_event(
 ) -> Event | None:
     row = conn.execute(
         "UPDATE events SET title = ?, starts_at = ?, ends_at = ?, remind_minutes = ?, "
-        "updated_at = ?, version = version + 1 WHERE id = ? AND deleted = 0 RETURNING " + _COLUMNS,  # noqa: S608
+        "updated_at = ?, version = version + 1 WHERE id = ? AND deleted = 0 RETURNING "
+        + _COLUMNS,  # noqa: S608
         (*_values(data), utc_text(now), event_id),
     ).fetchone()
     return None if row is None else event_from_row(row)
