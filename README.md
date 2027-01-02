@@ -2,8 +2,9 @@
 
 **Маленькая роща знаний и времени.** Единое приложение: древовидная база знаний
 в markdown (как Obsidian, но без плагинных джунглей) + календарь с cron-push
-уведомлениями, быстрые фразы → события и заметки, Telegram-бот с проактивными
+уведомлениями, быстрые фразы → события, ручное создание заметок в GUI, Telegram-бот с проактивными
 сценариями, лёгкий ИИ для саммари дня.
+
 
 ## Архитектура (ADR-0001)
 
@@ -18,7 +19,7 @@ three-way merge (diff3) — отдельные этапы плана.
 ```
 backend/   Python: API, sync, планировщик, Telegram-бот, ИИ (ревью владельца)
 app/       Flutter-клиенты (генерируется ассистентом, ревью — CI)
-docs/      QUESTIONS.md (решения), ROADMAP.md (этапы 0–9), adr/
+docs/      QUESTIONS.md (решения), ROADMAP.md (этапы 0–10), adr/
 ```
 
 ## Разработка
@@ -31,6 +32,20 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests
 uv run uvicorn grovelet.main:app --reload   # локальный запуск API
 ```
+
+### Локальный хук mypy
+
+Из корня репозитория один раз установи хук:
+
+```bash
+uv tool install pre-commit
+pre-commit install
+pre-commit run --all-files  # проверить вручную
+```
+
+При коммите изменений в исходниках или конфигурации backend хук запускает
+mypy в строгом режиме для всего `backend/src`. В CI проверяются и исходники,
+и тесты.
 
 ## Процесс
 
