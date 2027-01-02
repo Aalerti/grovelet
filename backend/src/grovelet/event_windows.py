@@ -6,7 +6,9 @@ from datetime import datetime
 from grovelet.events import Event, event_from_row, utc_text
 
 
-def events_in_window(conn: sqlite3.Connection, start: datetime, end: datetime) -> list[Event]:
+def events_in_window(
+    conn: sqlite3.Connection, start: datetime, end: datetime
+) -> list[Event]:
     """Return events overlapping [start, end), including instantaneous events."""
     start_text = utc_text(start)
     end_text = utc_text(end)
