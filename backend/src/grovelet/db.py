@@ -146,6 +146,50 @@ MIGRATIONS: tuple[str, ...] = (
     ALTER TABLE events ADD COLUMN done INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE notifications ADD COLUMN buttons TEXT NOT NULL DEFAULT '[]';
     """,
+    """
+    CREATE TABLE sync_state (epoch TEXT NOT NULL);
+    INSERT INTO sync_state VALUES (lower(hex(randomblob(16))));
+
+    -- The latest change of every entity. AUTOINCREMENT never reuses a number.
+    CREATE TABLE changes (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        entity TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        deleted INTEGER NOT NULL,
+        content_hash TEXT,
+        UNIQUE (entity, entity_id)
+    );
+    INSERT INTO changes (entity, entity_id, deleted)
+        SELECT 'event', uid, deleted FROM events ORDER BY id;
+    INSERT INTO changes (entity, entity_id, deleted)
+        SELECT 'reminder', uid, deleted FROM reminders ORDER BY id;
+    INSERT INTO changes (entity, entity_id, deleted)
+        SELECT 'attachment', id, 0 FROM attachments ORDER BY created_at, id;
+
+    -- Triggers, so that no code path can forget to log a change.
+    CREATE TRIGGER log_event_insert AFTER INSERT ON events BEGIN
+        INSERT INTO changes (entity, entity_id, deleted)
+        VALUES ('event', NEW.uid, NEW.deleted);
+    END;
+    CREATE TRIGGER log_event_update AFTER UPDATE ON events BEGIN
+        DELETE FROM changes WHERE entity = 'event' AND entity_id = NEW.uid;
+        INSERT INTO changes (entity, entity_id, deleted)
+        VALUES ('event', NEW.uid, NEW.deleted);
+    END;
+    CREATE TRIGGER log_reminder_insert AFTER INSERT ON reminders BEGIN
+        INSERT INTO changes (entity, entity_id, deleted)
+        VALUES ('reminder', NEW.uid, NEW.deleted);
+    END;
+    CREATE TRIGGER log_reminder_update AFTER UPDATE ON reminders BEGIN
+        DELETE FROM changes WHERE entity = 'reminder' AND entity_id = NEW.uid;
+        INSERT INTO changes (entity, entity_id, deleted)
+        VALUES ('reminder', NEW.uid, NEW.deleted);
+    END;
+    CREATE TRIGGER log_attachment_insert AFTER INSERT ON attachments BEGIN
+        INSERT INTO changes (entity, entity_id, deleted)
+        VALUES ('attachment', NEW.id, 0);
+    END;
+    """,
 )
 
 WIKI_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
