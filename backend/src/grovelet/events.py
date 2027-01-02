@@ -79,7 +79,8 @@ def _values(data: EventInput) -> tuple[str, str, str | None, int]:
 def create_event(conn: sqlite3.Connection, data: EventInput, now: datetime) -> Event:
     stamp = utc_text(now)
     row = conn.execute(
-        "INSERT INTO events(title, starts_at, ends_at, remind_minutes, created_at, updated_at) "
+        "INSERT INTO events"
+        "(title, starts_at, ends_at, remind_minutes, created_at, updated_at) "
         "VALUES (?, ?, ?, ?, ?, ?) RETURNING " + _COLUMNS,  # noqa: S608
         (*_values(data), stamp, stamp),
     ).fetchone()
