@@ -11,7 +11,12 @@ _NAMESPACE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]{0,62}")
 
 def _text(value: str) -> str:
     value = value.replace("\r\n", "\n").replace("\r", "\n")
-    return value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+    return (
+        value.replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\n", "\\n")
+    )
 
 
 def _timestamp(value: datetime) -> str:

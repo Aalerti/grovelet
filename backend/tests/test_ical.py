@@ -11,7 +11,9 @@ NOW = datetime(2026, 12, 6, 10, tzinfo=UTC)
 def test_exports_utc_stable_uid_and_escaped_title() -> None:
     start = NOW.astimezone(timezone(timedelta(hours=4)))
     end = start + timedelta(hours=1)
-    event = Event(7, EventInput("План; звонок, путь\\тест\nитог", start, end), 2, NOW, NOW)
+    event = Event(
+        7, EventInput("План; звонок, путь\\тест\nитог", start, end), 2, NOW, NOW
+    )
     result = export_calendar([event], uid_namespace="example.test").decode("utf-8")
 
     assert result.startswith("BEGIN:VCALENDAR\r\n")
