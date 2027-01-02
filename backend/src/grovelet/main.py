@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager, closing
 from fastapi import APIRouter, Depends, FastAPI
 
 from grovelet import __version__
-from grovelet.api import events, notes, status
+from grovelet.api import events, notes, search, status
 from grovelet.api.deps import Clock, Services, utc_now
 from grovelet.attachments import AttachmentStore
 from grovelet.auth import bearer_guard
@@ -40,7 +40,7 @@ def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> Fast
     private = APIRouter(
         prefix="/api/v1", dependencies=[Depends(bearer_guard(config.api_token))]
     )
-    for module in (status, events, notes):
+    for module in (status, events, notes, search):
         private.include_router(module.router)
     app.include_router(private)
 
