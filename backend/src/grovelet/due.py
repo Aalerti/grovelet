@@ -20,6 +20,8 @@ from grovelet.notifications import NewNotification, enqueue, is_queued
 from grovelet.reminders import REMINDER_COLUMNS, reminder_from_row
 
 CATCH_UP = timedelta(hours=24)
+# An event without an end is assumed to last this long.
+DEFAULT_DURATION = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,7 @@ def collect_due(conn: sqlite3.Connection, now: datetime, settings: Settings) -> 
     home = settings.tz
     collect_daily(conn, now, home, daily_messages(settings))
     collect_events(conn, now, home)
+    collect_outcomes(conn, now)
     collect_reminders(conn, now)
     collect_cron_rules(conn, now, home)
 
@@ -101,6 +104,36 @@ def collect_events(conn: sqlite3.Connection, now: datetime, home: ZoneInfo) -> N
                 expires_at=due_at + CATCH_UP,
                 event_id=event.id,
                 buttons=item_buttons("event", event.id, event.data.starts_at),
+            ),
+            now,
+        )
+
+
+def collect_outcomes(conn: sqlite3.Connection, now: datetime) -> None:
+    """Ask how an event went, right after it ends (scenario 1 of decision C5)."""
+    rows = conn.execute(
+        "SELECT " + EVENT_COLUMNS + " FROM events "  # noqa: S608
+        "WHERE deleted = 0 AND starts_at <= ? "
+        "AND COALESCE(ends_at, starts_at) > ?",
+        (utc_text(now), utc_text(now - CATCH_UP - DEFAULT_DURATION)),
+    ).fetchall()
+    for event in map(event_from_row, rows):
+        end = event.data.ends_at or event.data.starts_at + DEFAULT_DURATION
+        # created_at: an event entered after the fact is not asked about.
+        if not now - CATCH_UP < end <= now or end <= event.created_at:
+            continue
+        enqueue(
+            conn,
+            NewNotification(
+                key=f"event_outcome:{event.id}:{utc_text(end)}",
+                kind="event_outcome",
+                text=(
+                    f"Как прошло «{event.data.title}»?\n"
+                    "Ответь на это сообщение, и я сохраню итоги в заметку."
+                ),
+                due_at=end,
+                expires_at=end + CATCH_UP,
+                event_id=event.id,
             ),
             now,
         )

@@ -13,6 +13,7 @@ from grovelet.notifications import ChannelDown, MessageRejected
 from grovelet.telegram.answer import Answer, Context
 from grovelet.telegram.client import TelegramClient, keyboard
 from grovelet.telegram.dialog import ONLY_TEXT, on_button, on_text
+from grovelet.telegram.replies import on_reply
 from grovelet.vault import Vault
 
 logger = logging.getLogger(__name__)
@@ -124,7 +125,14 @@ class Poller:
 
 def _on_message(ctx: Context, message: dict[str, Any]) -> Answer:
     text = str(message.get("text", "")).strip()
-    return on_text(ctx, text) if text else Answer(ONLY_TEXT)
+    if not text:
+        return Answer(ONLY_TEXT)
+    replied_to = message.get("reply_to_message")
+    if replied_to is not None:
+        answer = on_reply(ctx, int(replied_to["message_id"]), text)
+        if answer is not None:
+            return answer
+    return on_text(ctx, text)
 
 
 def _load_offset(conn: sqlite3.Connection) -> int:
