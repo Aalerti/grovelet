@@ -6,7 +6,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="GROVELET_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="GROVELET_", env_file=".env", extra="ignore"
+    )
 
     vault_dir: Path = Path("data/vault")
     db_path: Path = Path("data/grovelet.db")

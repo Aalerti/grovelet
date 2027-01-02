@@ -14,7 +14,10 @@ def make_db(tmp_path: Path) -> sqlite3.Connection:
 def test_schema_and_wal(tmp_path: Path) -> None:
     conn = make_db(tmp_path)
 
-    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    tables = {
+        row[0]
+        for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+    }
     assert {"notes", "links", "tags", "events"} <= tables
     mode = conn.execute("PRAGMA journal_mode").fetchone()
     assert mode is not None
@@ -24,10 +27,17 @@ def test_schema_and_wal(tmp_path: Path) -> None:
 def test_index_note_extracts_title_links_tags(tmp_path: Path) -> None:
     conn = make_db(tmp_path)
 
-    index_note(conn, "a.md", "# Заголовок\n\nСсылка на [[b|другую]] и #тег #project/x\n", 1.0)
+    index_note(
+        conn, "a.md", "# Заголовок\n\nСсылка на [[b|другую]] и #тег #project/x\n", 1.0
+    )
 
-    assert conn.execute("SELECT title FROM notes WHERE path = 'a.md'").fetchone()[0] == "Заголовок"
-    assert conn.execute("SELECT dst FROM links WHERE src = 'a.md'").fetchall()[0][0] == "b"
+    assert (
+        conn.execute("SELECT title FROM notes WHERE path = 'a.md'").fetchone()[0]
+        == "Заголовок"
+    )
+    assert (
+        conn.execute("SELECT dst FROM links WHERE src = 'a.md'").fetchall()[0][0] == "b"
+    )
     tags = {row[0] for row in conn.execute("SELECT tag FROM tags WHERE note = 'a.md'")}
     assert tags == {"тег", "project/x"}
 
@@ -74,7 +84,9 @@ def test_events_schema_accepts_row(tmp_path: Path) -> None:
         ),
     )
 
-    row = conn.execute("SELECT title, remind_minutes, version, deleted FROM events").fetchone()
+    row = conn.execute(
+        "SELECT title, remind_minutes, version, deleted FROM events"
+    ).fetchone()
     assert row[0] == "Стоматолог"
     assert row[1] == 15
     assert row[2] == 1
