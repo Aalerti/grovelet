@@ -23,6 +23,8 @@ from grovelet.config import Settings, load_settings
 from grovelet.db import connect, init_db, rebuild_index
 from grovelet.notifications import Channel
 from grovelet.scheduler import Heartbeat
+from grovelet.telegram.channel import TelegramChannel
+from grovelet.telegram.client import open_telegram
 from grovelet.vault import Vault
 
 # Enough for the longest note; uploads raise the limit for their own route.
@@ -46,6 +48,9 @@ def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> Fast
             clock=clock,
         )
         channels: dict[str, Channel] = {}
+        telegram = open_telegram(config)
+        if telegram is not None and config.telegram_chat_id is not None:
+            channels["telegram"] = TelegramChannel(telegram, config.telegram_chat_id)
         heartbeat = Heartbeat(config, channels, clock)
         if config.scheduler_enabled:
             heartbeat.start()
@@ -54,6 +59,8 @@ def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> Fast
         finally:
             if config.scheduler_enabled:
                 heartbeat.stop()
+            if telegram is not None:
+                telegram.close()
 
     app = FastAPI(
         title="Grovelet",
