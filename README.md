@@ -47,6 +47,36 @@ pre-commit run --all-files  # проверить вручную
 mypy в строгом режиме для всего `backend/src`. В CI проверяются и исходники,
 и тесты.
 
+### Настройки
+
+Читаются из переменных окружения или `backend/.env` (файл не коммитится).
+
+| Переменная | По умолчанию | Смысл |
+|---|---|---|
+| `GROVELET_API_TOKEN` | пусто | токен API; без него закрытые маршруты отвечают 503 |
+| `GROVELET_VAULT_DIR` | `data/vault` | папка с заметками — источник истины |
+| `GROVELET_DB_PATH` | `data/grovelet.db` | SQLite: события, напоминания, индекс заметок |
+| `GROVELET_HOME_TIMEZONE` | `Europe/Moscow` | пояс для фраз, саммари и cron |
+| `GROVELET_SUMMARY_TIME` | `08:00` | саммари дня |
+| `GROVELET_MORNING_PLAN_TIME` | `08:05` | вопрос о приоритетах |
+| `GROVELET_EVENING_REVIEW_TIME` | `21:00` | вечерний разбор |
+| `GROVELET_TELEGRAM_TOKEN` | пусто | токен от @BotFather; без него бот выключен |
+| `GROVELET_TELEGRAM_CHAT_ID` | нет | единственный собеседник бота |
+| `GROVELET_SCHEDULER_ENABLED` | `true` | напоминания и бот |
+| `GROVELET_HTTP_PROXY` | нет | прокси для запросов к Telegram |
+
+Чтобы узнать свой `chat_id`, запусти сервис с токеном бота и напиши боту:
+номер появится в логе.
+
+Сервис рассчитан на один процесс. Второй с той же базой запускай с
+`GROVELET_SCHEDULER_ENABLED=false`, иначе напоминания придут дважды.
+
+### API
+
+Закрытые маршруты начинаются с `/api/v1` и требуют заголовок
+`Authorization: Bearer <токен>`. Полное описание — на `/docs` запущенного сервиса.
+Протокол синхронизации — [ADR-0002](docs/adr/ADR-0002-sync-protocol.md).
+
 ## Процесс
 
 Монорепо, trunk-based: `main` + короткоживущие feature-ветки, conventional
@@ -55,7 +85,9 @@ commits. Python-PR мержит только владелец после рев�
 
 ## Статус
 
-Этап 0 (фундамент): скелет монорепо, CI, ADR-0001. План — [docs/ROADMAP.md](docs/ROADMAP.md).
+Готов код этапов 1–3: API, планировщик, Telegram-бот, синхронизация. От этапа 0
+остался сам VPS (I8). Следующий этап — 4, Flutter desktop: сначала согласуем
+внешний вид, затем пишем код. План — [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Лицензия
 
