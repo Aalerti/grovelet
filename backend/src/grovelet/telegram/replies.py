@@ -8,14 +8,16 @@ quick capture.
 import re
 import sqlite3
 from collections.abc import Callable, Mapping
+from datetime import datetime
 
-from grovelet.daily import append_to_note
+from grovelet.daily import append_to_note, ensure_daily
 from grovelet.event_notes import event_note_paths, link_note
 from grovelet.events import Event, get_event
 from grovelet.notes import save_note
 from grovelet.telegram.answer import Answer, Context
 
 OUTCOME_HEADING = "Итоги"
+PLAN_HEADING = "Приоритеты"
 _NOT_IN_NAMES = re.compile(r'[\x00-\x1f<>:"/|?*\\#^\[\]]+')
 
 
@@ -46,8 +48,29 @@ def _event_note(ctx: Context, event: Event) -> str:
     return path
 
 
+def on_plan(ctx: Context, question: sqlite3.Row, text: str) -> Answer:
+    """Turn every line of the answer into a list item."""
+    items = (line.strip().lstrip("-*• ").strip() for line in text.splitlines())
+    return _save_to_daily(
+        ctx, question, PLAN_HEADING, "\n".join(f"- {item}" for item in items if item)
+    )
+
+
+def _save_to_daily(
+    ctx: Context, question: sqlite3.Row, heading: str, text: str
+) -> Answer:
+    # The day of the question: an answer after midnight still belongs to it.
+    day = datetime.fromisoformat(question["due_at"]).astimezone(ctx.home).date()
+    note = ensure_daily(ctx.conn, ctx.vault, day)
+    append_to_note(ctx.conn, ctx.vault, note.info.path, heading, text)
+    return Answer(f"Сохранил в заметку {note.info.path}")
+
+
 ReplyHandler = Callable[[Context, sqlite3.Row, str], Answer]
-REPLIES: Mapping[str, ReplyHandler] = {"event_outcome": on_outcome}
+REPLIES: Mapping[str, ReplyHandler] = {
+    "event_outcome": on_outcome,
+    "morning_plan": on_plan,
+}
 
 
 def on_reply(ctx: Context, message_id: int, text: str) -> Answer | None:
