@@ -12,7 +12,9 @@ from fastapi.testclient import TestClient
 from grovelet.config import Settings
 from grovelet.db import connect, init_db
 from grovelet.main import create_app
+from grovelet.telegram.poller import Poller
 from grovelet.vault import Vault
+from tests.telegram_fake import OWNER, FakeTelegram
 
 TOKEN = "test-token"
 
@@ -45,6 +47,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
         home_timezone="Europe/Moscow",
         api_token=TOKEN,
         scheduler_enabled=False,
+        telegram_chat_id=OWNER,
         # The clock starts at 13:00: daily messages stay out of unrelated tests.
         summary_time=time(23, 59),
     )
@@ -67,3 +70,19 @@ def conn(settings: Settings) -> Iterator[sqlite3.Connection]:
     with closing(connect(settings.db_path)) as connection:
         init_db(connection)
         yield connection
+
+
+@pytest.fixture
+def telegram() -> FakeTelegram:
+    return FakeTelegram()
+
+
+@pytest.fixture
+def poller(
+    settings: Settings,
+    conn: sqlite3.Connection,  # creates the schema
+    vault: Vault,
+    telegram: FakeTelegram,
+    clock: FakeClock,
+) -> Poller:
+    return Poller(settings, vault, telegram.client, clock)

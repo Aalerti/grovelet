@@ -1,10 +1,12 @@
 """Minimal Telegram Bot API client: only the calls Grovelet needs."""
 
 import logging
+from collections.abc import Iterable
 from typing import Any
 
 import httpx
 
+from grovelet.buttons import Button
 from grovelet.config import Settings
 from grovelet.notifications import ChannelDown, MessageRejected
 
@@ -48,8 +50,25 @@ class TelegramClient:
             params["reply_markup"] = reply_markup
         return int(self.call("sendMessage", **params)["message_id"])
 
+    def edit_message(
+        self, chat_id: int, message_id: int, text: str, reply_markup: dict[str, Any]
+    ) -> None:
+        self.call(
+            "editMessageText",
+            chat_id=chat_id,
+            message_id=message_id,
+            text=clip(text),
+            reply_markup=reply_markup,
+        )
+
     def close(self) -> None:
         self._http.close()
+
+
+def keyboard(buttons: Iterable[Button]) -> dict[str, Any]:
+    """One button per row: labels stay readable on a phone."""
+    rows = [[{"text": b.label, "callback_data": b.action}] for b in buttons]
+    return {"inline_keyboard": rows}
 
 
 def clip(text: str) -> str:
