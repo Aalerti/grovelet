@@ -17,7 +17,8 @@ def events_in_window(
 
     rows = conn.execute(
         """
-        SELECT id, title, starts_at, ends_at, remind_minutes, version, created_at, updated_at
+        SELECT id, title, starts_at, ends_at, remind_minutes, version,
+               created_at, updated_at
         FROM events
         WHERE deleted = 0 AND starts_at < ?
           AND (
