@@ -3,13 +3,15 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from grovelet.api.deps import ConnDep, ServicesDep
 from grovelet.db import transaction
-from grovelet.sync.pull import ResyncRequired, pull
+from grovelet.sync.pull import ResyncRequired, check_epoch, pull
+from grovelet.sync.push import Operation, apply_operation
 
 router = APIRouter(prefix="/sync", tags=["sync"])
 
@@ -54,3 +56,48 @@ def read_changes(
         cursor=page.cursor,
         has_more=page.has_more,
     )
+
+
+class OperationIn(BaseModel):
+    op_id: UUID
+    entity: Literal["event", "reminder"]
+    id: str = Field(min_length=1, max_length=1000)
+    action: Literal["put", "delete"]
+    base_seq: int | None = None
+    # Checked per operation: one bad edit must not block the rest of the queue.
+    data: dict[str, Any] | None = None
+
+
+class OperationsIn(BaseModel):
+    epoch: str
+    operations: list[OperationIn] = Field(max_length=100)
+
+    @field_validator("operations")
+    @classmethod
+    def _one_per_entity(cls, value: list[OperationIn]) -> list[OperationIn]:
+        # The second edit needs the seq of the first one as its base (ADR, 6.3).
+        if len({(item.entity, item.id) for item in value}) != len(value):
+            raise ValueError("send at most one operation per entity")
+        return value
+
+
+class ResultOut(BaseModel):
+    op_id: UUID
+    status: Literal["applied", "rejected"]
+    seq: int | None
+    error: str | None
+
+
+@router.post("/operations")
+def apply_operations(
+    body: OperationsIn, services: ServicesDep, conn: ConnDep
+) -> list[ResultOut]:
+    """Apply queued offline edits in order, one transaction for each."""
+    with resync_errors():
+        check_epoch(conn, body.epoch)
+    results = []
+    for item in body.operations:
+        operation = Operation(**{**dict(item), "op_id": item.op_id.hex})
+        result = apply_operation(conn, operation, services.clock())
+        results.append(ResultOut(op_id=item.op_id, **vars(result)))
+    return results

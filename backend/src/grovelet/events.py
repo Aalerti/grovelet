@@ -10,7 +10,10 @@ from uuid import uuid4
 def as_utc(value: datetime) -> datetime:
     if value.utcoffset() is None:
         raise ValueError("event timestamps require an explicit timezone")
-    return value.astimezone(UTC)
+    try:
+        return value.astimezone(UTC)
+    except OverflowError as exc:
+        raise ValueError("the date is out of range") from exc
 
 
 def utc_text(value: datetime) -> str:
