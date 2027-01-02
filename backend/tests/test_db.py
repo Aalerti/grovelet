@@ -5,6 +5,10 @@ from grovelet.db import connect, index_note, init_db, rebuild_index, search_note
 from grovelet.vault import Vault
 
 
+def found(conn: sqlite3.Connection, query: str) -> list[str]:
+    return [hit.path for hit in search_notes(conn, query)]
+
+
 def make_db(tmp_path: Path) -> sqlite3.Connection:
     conn = connect(tmp_path / "index.db")
     init_db(conn)
@@ -57,7 +61,7 @@ def test_rebuild_index_and_search(tmp_path: Path) -> None:
     conn = make_db(tmp_path)
 
     assert rebuild_index(conn, vault) == 2
-    assert search_notes(conn, "стоматолог") == ["health.md"]
+    assert found(conn, "стоматолог") == ["health.md"]
     assert rebuild_index(conn, vault) == 2
     assert conn.execute("SELECT COUNT(*) FROM links").fetchone()[0] == 1
 
@@ -67,8 +71,8 @@ def test_reindex_replaces_old_content(tmp_path: Path) -> None:
     index_note(conn, "a.md", "старое слово", 1.0)
     index_note(conn, "a.md", "новое слово", 2.0)
 
-    assert search_notes(conn, "старое") == []
-    assert search_notes(conn, "новое") == ["a.md"]
+    assert found(conn, "старое") == []
+    assert found(conn, "новое") == ["a.md"]
 
 
 def test_events_schema_accepts_row(tmp_path: Path) -> None:

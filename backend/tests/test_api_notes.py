@@ -8,6 +8,10 @@ from grovelet.vault import Vault
 URL = "/api/v1/notes"
 
 
+def found(conn: sqlite3.Connection, query: str) -> list[str]:
+    return [hit.path for hit in search_notes(conn, query)]
+
+
 def test_create_read_replace_delete(
     client: TestClient, vault: Vault, conn: sqlite3.Connection
 ) -> None:
@@ -16,7 +20,7 @@ def test_create_read_replace_delete(
     first = created.json()
     assert first["title"] == "Роща"
     assert client.get(f"{URL}/идеи/роща.md").json() == first
-    assert search_notes(conn, "дуб") == ["идеи/роща.md"]
+    assert found(conn, "дуб") == ["идеи/роща.md"]
 
     replaced = client.put(
         f"{URL}/идеи/роща.md",
@@ -24,14 +28,14 @@ def test_create_read_replace_delete(
     )
     assert replaced.status_code == 200
     assert vault.read_note("идеи/роща.md") == "клён"
-    assert search_notes(conn, "дуб") == []
+    assert found(conn, "дуб") == []
     assert [note["path"] for note in client.get(URL).json()] == ["идеи/роща.md"]
 
     current = {"base_hash": replaced.json()["content_hash"]}
     assert client.delete(f"{URL}/идеи/роща.md", params=current).status_code == 204
     assert client.get(f"{URL}/идеи/роща.md").status_code == 404
     assert client.get(URL).json() == []
-    assert search_notes(conn, "клён") == []
+    assert found(conn, "клён") == []
 
 
 def test_nobody_overwrites_a_version_they_have_not_seen(

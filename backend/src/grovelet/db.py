@@ -11,6 +11,7 @@ import re
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 from grovelet.vault import Vault
@@ -103,6 +104,14 @@ def note_title(rel: str, content: str) -> str:
     return Path(rel).stem
 
 
+def link_targets(content: str) -> list[str]:
+    """[[note#heading|alias]] points at the note; same-note [[#heading]] is skipped."""
+    targets = (
+        match.group(1).split("#", 1)[0].strip() for match in WIKI_LINK.finditer(content)
+    )
+    return [target for target in targets if target]
+
+
 def content_hash(content: str) -> str:
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
@@ -118,7 +127,7 @@ def index_note(conn: sqlite3.Connection, rel: str, content: str, mtime: float) -
     conn.execute("DELETE FROM links WHERE src = ?", (rel,))
     conn.executemany(
         "INSERT OR IGNORE INTO links (src, dst) VALUES (?, ?)",
-        [(rel, match.group(1).strip()) for match in WIKI_LINK.finditer(content)],
+        [(rel, target) for target in link_targets(content)],
     )
     conn.execute("DELETE FROM tags WHERE note = ?", (rel,))
     conn.executemany(
@@ -157,14 +166,25 @@ def rebuild_index(conn: sqlite3.Connection, vault: Vault) -> int:
     return count
 
 
-def search_notes(conn: sqlite3.Connection, query: str) -> list[str]:
-    tokens = query.split()
+@dataclass(frozen=True)
+class SearchHit:
+    path: str
+    title: str
+    snippet: str
+
+
+def search_notes(
+    conn: sqlite3.Connection, query: str, limit: int = 50
+) -> list[SearchHit]:
+    tokens = query.replace("\0", " ").split()  # NUL would end the FTS string
     if not tokens:
         return []
     # Prefix matching stands in for Russian morphology:
     # "стоматолог" finds "стоматологу".
     match = " ".join('"' + token.replace('"', '""') + '"*' for token in tokens)
     rows = conn.execute(
-        "SELECT path FROM notes_fts WHERE notes_fts MATCH ? ORDER BY rank", (match,)
+        "SELECT path, title, snippet(notes_fts, 2, '', '', '…', 16) AS snippet "
+        "FROM notes_fts WHERE notes_fts MATCH ? ORDER BY rank LIMIT ?",
+        (match, limit),
     )
-    return [str(row["path"]) for row in rows]
+    return [SearchHit(row["path"], row["title"], row["snippet"]) for row in rows]
