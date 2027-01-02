@@ -1,0 +1,155 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2027-01-02T19:00:00Z"
+ },
+ "title": "Grovelet: макеты интерфейса",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "Сегодня",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Week.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "Неделя",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Note.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "Заметка: чтение",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Palette.dc.html": {
+   "x": 0,
+   "y": 1260,
+   "w": 1280,
+   "h": 800,
+   "title": "Ctrl K: понятная фраза",
+   "is_interactive": true
+  },
+  "Ask.dc.html": {
+   "x": 1360,
+   "y": 1260,
+   "w": 640,
+   "h": 300,
+   "title": "Глобальный хоткей: в фразе нет времени"
+  },
+  "Search.dc.html": {
+   "x": 1360,
+   "y": 1640,
+   "w": 640,
+   "h": 450,
+   "title": "Ctrl K: поиск"
+  },
+  "PhoneToday.dc.html": {
+   "x": 0,
+   "y": 2520,
+   "w": 390,
+   "h": 844,
+   "title": "Сегодня",
+   "is_interactive": true
+  },
+  "PhoneNotes.dc.html": {
+   "x": 470,
+   "y": 2520,
+   "w": 390,
+   "h": 844,
+   "title": "Папка",
+   "is_interactive": true
+  },
+  "PhoneNote.dc.html": {
+   "x": 940,
+   "y": 2520,
+   "w": 390,
+   "h": 844,
+   "title": "Заметка",
+   "is_interactive": true
+  },
+  "NoteEdit.dc.html": {
+   "x": 2720,
+   "y": 1260,
+   "w": 1280,
+   "h": 800,
+   "title": "Заметка: правка",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Dark.dc.html": {
+   "x": 1410,
+   "y": 2520,
+   "w": 1280,
+   "h": 800,
+   "title": "Тёмная тема",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Week.dc.html",
+  "Note.dc.html",
+  "Palette.dc.html",
+  "Ask.dc.html",
+  "Search.dc.html",
+  "PhoneToday.dc.html",
+  "PhoneNotes.dc.html",
+  "PhoneNote.dc.html",
+  "NoteEdit.dc.html",
+  "Dark.dc.html"
+ ],
+ "notes": {
+  "desk": {
+   "x": 0,
+   "y": -240,
+   "text": "Компьютер",
+   "kind": "title1",
+   "maxW": 4000
+  },
+  "quick": {
+   "x": 0,
+   "y": 1020,
+   "text": "Быстрый ввод",
+   "kind": "title1",
+   "maxW": 2000
+  },
+  "edit": {
+   "x": 2720,
+   "y": 1020,
+   "text": "Правка",
+   "kind": "title1",
+   "maxW": 1280
+  },
+  "phone": {
+   "x": 0,
+   "y": 2280,
+   "text": "Телефон",
+   "kind": "title1",
+   "maxW": 1330
+  },
+  "dark": {
+   "x": 1410,
+   "y": 2280,
+   "text": "Вечером",
+   "kind": "title1",
+   "maxW": 1280
+  }
+ },
+ "designSystems": []
+}
