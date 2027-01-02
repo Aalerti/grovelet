@@ -7,6 +7,7 @@ from grovelet import __version__
 from grovelet.api import (
     attachments,
     capture,
+    cron_rules,
     daily,
     events,
     notes,
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> Fast
         status,
         events,
         reminders,
+        cron_rules,
         capture,
         daily,
         notes,
