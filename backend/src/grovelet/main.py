@@ -20,9 +20,10 @@ from grovelet.api.deps import Clock, Services, utc_now
 from grovelet.attachments import AttachmentStore
 from grovelet.auth import bearer_guard
 from grovelet.config import Settings, load_settings
-from grovelet.db import connect, init_db, rebuild_index
+from grovelet.db import connect, init_db, rebuild_index, transaction
 from grovelet.notifications import Channel
 from grovelet.scheduler import Heartbeat
+from grovelet.sync.log import reconcile_notes
 from grovelet.telegram.channel import TelegramChannel
 from grovelet.telegram.client import open_telegram
 from grovelet.telegram.poller import Poller
@@ -42,6 +43,8 @@ def create_app(settings: Settings | None = None, clock: Clock = utc_now) -> Fast
         with closing(connect(config.db_path)) as conn:
             init_db(conn)
             rebuild_index(conn, vault)
+            with transaction(conn):
+                reconcile_notes(conn)
         app.state.services = Services(
             settings=config,
             vault=vault,
