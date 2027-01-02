@@ -79,3 +79,17 @@ def morning_question(conn: sqlite3.Connection, day: date, home: ZoneInfo) -> str
         "Ответь на это сообщение, каждое дело с новой строки. "
         "Я запишу приоритеты в дневную заметку."
     )
+
+
+def evening_question(conn: sqlite3.Connection, day: date, home: ZoneInfo) -> str:
+    """Scenario 3 of decision C5."""
+    events = events_in_window(conn, *day_bounds(day, home))
+    lines = [
+        ("✓ " if event.data.done else "· ") + event_line(event, day, home)
+        for event in events
+    ]
+    parts = [f"Как прошёл день, {day_title(day)}?"]
+    if lines:
+        parts.append("\n".join(lines))
+    parts.append("Ответь на это сообщение, и я сохраню итоги в дневную заметку.")
+    return "\n\n".join(parts)

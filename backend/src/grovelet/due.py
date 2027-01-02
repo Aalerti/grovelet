@@ -11,13 +11,19 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from grovelet.buttons import item_buttons
+from grovelet.buttons import ItemKind, item_buttons
 from grovelet.config import Settings
 from grovelet.cron_rules import CronSchedule, list_rules
-from grovelet.day_summary import day_bounds, day_summary, morning_question
+from grovelet.day_summary import (
+    day_bounds,
+    day_summary,
+    evening_question,
+    morning_question,
+)
+from grovelet.event_windows import events_in_window
 from grovelet.events import EVENT_COLUMNS, event_from_row, utc_text
 from grovelet.notifications import NewNotification, enqueue, is_queued
-from grovelet.reminders import REMINDER_COLUMNS, reminder_from_row
+from grovelet.reminders import REMINDER_COLUMNS, list_reminders, reminder_from_row
 
 CATCH_UP = timedelta(hours=24)
 # An event without an end is assumed to last this long.
@@ -37,12 +43,14 @@ def daily_messages(settings: Settings) -> list[DailyMessage]:
     return [
         DailyMessage("summary", settings.summary_time, day_summary),
         DailyMessage("morning_plan", settings.morning_plan_time, morning_question),
+        DailyMessage("evening_review", settings.evening_review_time, evening_question),
     ]
 
 
 def collect_due(conn: sqlite3.Connection, now: datetime, settings: Settings) -> None:
     home = settings.tz
     collect_daily(conn, now, home, daily_messages(settings))
+    collect_leftovers(conn, now, home, settings.evening_review_time)
     collect_events(conn, now, home)
     collect_outcomes(conn, now)
     collect_reminders(conn, now)
@@ -81,6 +89,44 @@ def when_text(moment: datetime, now: datetime, home: ZoneInfo) -> str:
     days = (local.date() - now.astimezone(home).date()).days
     day = {-1: "вчера", 0: "сегодня", 1: "завтра"}.get(days, f"{local:%d.%m}")
     return f"{day} в {local:%H:%M}"
+
+
+def collect_leftovers(
+    conn: sqlite3.Connection, now: datetime, home: ZoneInfo, review: time
+) -> None:
+    """In the evening offer to move whatever was not marked as done today."""
+    today = now.astimezone(home).date()
+    morning, midnight = day_bounds(today, home)
+    due_at = datetime.combine(today, review, home)
+    if due_at > now:
+        return
+    leftovers: list[tuple[ItemKind, int, str, datetime]] = [
+        ("event", event.id, event.data.title, event.data.starts_at)
+        for event in events_in_window(conn, morning, midnight)
+        if not event.data.done
+        and event.data.starts_at >= morning
+        and (event.data.ends_at or event.data.starts_at) <= due_at
+    ]
+    leftovers += [
+        ("reminder", reminder.id, reminder.data.text, reminder.data.due_at)
+        for reminder in list_reminders(conn)
+        if morning <= reminder.data.due_at <= due_at
+    ]
+    for kind, item_id, text, moment in leftovers:
+        enqueue(
+            conn,
+            NewNotification(
+                key=f"leftover:{today.isoformat()}:{kind}:{item_id}",
+                kind="leftover",
+                text=f"Не отмечено: {text}, {when_text(moment, now, home)}",
+                due_at=due_at,
+                expires_at=midnight,
+                event_id=item_id if kind == "event" else None,
+                reminder_id=item_id if kind == "reminder" else None,
+                buttons=item_buttons(kind, item_id, moment),
+            ),
+            now,
+        )
 
 
 def collect_events(conn: sqlite3.Connection, now: datetime, home: ZoneInfo) -> None:

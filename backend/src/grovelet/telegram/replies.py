@@ -8,16 +8,18 @@ quick capture.
 import re
 import sqlite3
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from datetime import datetime
 
 from grovelet.daily import append_to_note, ensure_daily
 from grovelet.event_notes import event_note_paths, link_note
-from grovelet.events import Event, get_event
+from grovelet.events import Event, get_event, update_event
 from grovelet.notes import save_note
 from grovelet.telegram.answer import Answer, Context
 
 OUTCOME_HEADING = "Итоги"
 PLAN_HEADING = "Приоритеты"
+REVIEW_HEADING = "Итоги дня"
 _NOT_IN_NAMES = re.compile(r'[\x00-\x1f<>:"/|?*\\#^\[\]]+')
 
 
@@ -28,6 +30,8 @@ def on_outcome(ctx: Context, question: sqlite3.Row, text: str) -> Answer:
         return Answer("Этого события уже нет в календаре.")
     path = _event_note(ctx, event)
     append_to_note(ctx.conn, ctx.vault, path, OUTCOME_HEADING, text)
+    if not event.data.done:  # it happened, so the evening review can skip it
+        update_event(ctx.conn, event.id, replace(event.data, done=True), ctx.now)
     return Answer(f"Сохранил в заметку {path}")
 
 
@@ -56,6 +60,10 @@ def on_plan(ctx: Context, question: sqlite3.Row, text: str) -> Answer:
     )
 
 
+def on_review(ctx: Context, question: sqlite3.Row, text: str) -> Answer:
+    return _save_to_daily(ctx, question, REVIEW_HEADING, text)
+
+
 def _save_to_daily(
     ctx: Context, question: sqlite3.Row, heading: str, text: str
 ) -> Answer:
@@ -70,6 +78,7 @@ ReplyHandler = Callable[[Context, sqlite3.Row, str], Answer]
 REPLIES: Mapping[str, ReplyHandler] = {
     "event_outcome": on_outcome,
     "morning_plan": on_plan,
+    "evening_review": on_review,
 }
 
 
